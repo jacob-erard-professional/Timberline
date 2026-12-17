@@ -1,6 +1,8 @@
 import { h, icon, reconcile } from './dom.js';
 import * as f from './format.js';
 import { startScene } from './scene.js';
+import { lookKey, resolveLook, withoutPhoto } from './looks.js';
+import { appearancePanel } from './appearance.js';
 
 const api = window.api;
 const root = document.getElementById('root');
@@ -15,10 +17,11 @@ const S = {
   active: null, composing: null, search: '', online: true, loading: true,
   typing: new Map(), drafts: new Map(), reply: null, editing: null, files: [],
   pins: stored('pins', []), seen: stored('seen', {}), firstRun: stored('firstRun', null) ?? Date.now(),
+  looks: stored('looks', { everyone: {}, people: {} }), photos: [], customizing: null, // null, 'person' or 'everyone'
 };
 store('firstRun', S.firstRun);
 let ui = {};
-let setSidebar;
+let scene;
 
 const canPrivate = () => !!(S.info?.private_api && S.info?.helper_connected);
 const person = address => S.contacts.get(f.addressKey(address));
@@ -46,6 +49,65 @@ function toast(message) {
   toastTimer = setTimeout(() => document.querySelector('.toast')?.remove(), 5000);
 }
 const attempt = promise => promise.catch(error => toast(error.message));
+
+// ---------- looks ----------
+
+const personLook = () => { const chat = S.chats.get(S.active); return chat && S.looks.people[lookKey(chat)]; };
+const lookFor = scope => resolveLook(S.photos, S.looks.everyone, scope === 'person' ? personLook() : null);
+
+function applyLook() {
+  const look = lookFor(S.customizing ?? 'person');
+  if (ui.pane) ui.pane.dataset.style = look.style;
+  scene.show(look);
+  keepPinned(); // message styles differ in height
+}
+
+function saveLook(scope, change) {
+  const people = { ...S.looks.people };
+  let { everyone } = S.looks;
+  if (scope === 'everyone') everyone = change ? { ...everyone, ...change } : {};
+  else {
+    const key = lookKey(S.chats.get(S.active));
+    if (change) people[key] = { ...people[key], ...change };
+    else delete people[key];
+  }
+  S.looks = { everyone, people };
+  store('looks', S.looks);
+  applyLook();
+}
+
+function customize(scope) {
+  closeCustomize();
+  const chat = S.chats.get(S.active);
+  S.customizing = chat ? scope : 'everyone';
+  ui.panel = appearancePanel({
+    top: trafficLights(), person: chat ? title(chat) : null, scope: S.customizing, photos: () => S.photos,
+    read: lookFor, write: saveLook, reset: which => saveLook(which, null),
+    isCustomized: which => Object.keys((which === 'person' ? personLook() : S.looks.everyone) ?? {}).length > 0,
+    onScope: which => { S.customizing = which; applyLook(); },
+    addPhoto: async bytes => { const id = await api.addBackground(bytes); S.photos = [...S.photos, id]; return id; },
+    removePhoto: async id => {
+      await api.removeBackground(id);
+      S.photos = S.photos.filter(photo => photo !== id);
+      S.looks = withoutPhoto(S.looks, id);
+      store('looks', S.looks);
+      applyLook();
+    },
+    onError: toast, onClose: closeCustomize,
+  });
+  ui.shell.classList.add('customizing');
+  ui.shell.append(ui.panel);
+  applyLook();
+  ui.panel.querySelector('.done').focus();
+}
+
+function closeCustomize() {
+  if (!S.customizing) return;
+  S.customizing = null;
+  ui.panel?.remove();
+  ui.shell?.classList.remove('customizing');
+  applyLook();
+}
 
 // ---------- avatars ----------
 
@@ -126,7 +188,7 @@ function chatMenu(event, chat) {
       store('pins', S.pins);
       renderSidebar();
     },
-  }]);
+  }, { label: 'Change Look…', run: () => { if (S.active !== chat.guid) openChat(chat.guid); customize('person'); } }]);
 }
 
 function closeMenu() { document.querySelector('.menu-layer')?.remove(); }
@@ -245,7 +307,7 @@ function messageRow(row, chat, replyTo) {
   } else if (row.status === 'delivered') {
     body.append(h('span', { class: 'status' }, h('b', {}, 'Delivered')));
   }
-  return h('div', { class: `row ${mine ? 'mine' : 'theirs'} ${green ? 'green' : ''} ${row.first ? 'first' : ''} ${message.pending ? 'pending' : ''} ${row.reactions.length ? 'reacted' : ''}` },
+  return h('div', { class: `row ${mine ? 'mine' : 'theirs'} ${green ? 'green' : ''} ${row.first ? 'first' : ''} ${message.pending ? 'pending' : ''} ${row.reactions.length ? 'reacted' : ''}`, 'data-from': mine ? 'You' : firstNameOf(message.handle?.address) },
     group && h('span', { class: 'gutter' }, row.tail && personAvatar(message.handle?.address)), body,
     !!(message.failed || message.error) && h('button', { class: 'retry', title: 'Not delivered', 'aria-label': 'Not delivered', onclick: event => failureMenu(event, chat, message) }, '!'));
 }
@@ -280,7 +342,7 @@ function renderTranscript({ toEnd = false } = {}) {
   });
   const note = state.loading ? 'Loading…' : state.error ?? (!rows.length && state.loaded ? 'No messages here yet' : '');
   if (note) items.unshift({ key: 'note', sig: note, build: () => h('div', { class: 'separator' }, note) });
-  if (S.typing.has(chat.guid)) items.push({ key: 'typing', sig: '', build: () => h('div', { class: 'row theirs first' }, h('div', { class: 'bubble tail' }, typingDots())) });
+  if (S.typing.has(chat.guid)) items.push({ key: 'typing', sig: '', build: () => h('div', { class: 'row theirs first', 'data-from': f.isGroup(chat) ? '' : firstNameOf(chat.participants?.[0]?.address ?? chat.chatIdentifier) }, h('div', { class: 'bubble tail' }, typingDots())) });
   reconcile(ui.messages, items);
   box.scrollTop = stick ? box.scrollHeight : box.scrollHeight - fromEnd;
   if (stick) pinnedToEnd = true;
@@ -363,6 +425,7 @@ function openChat(guid) {
   if (S.active && ui.input) S.drafts.set(S.active, ui.input.value);
   stopTyping();
   if (S.editing) S.drafts.delete(S.active);
+  closeCustomize();
   Object.assign(S, { active: guid, composing: null, reply: null, editing: null, files: [] });
   pinnedToEnd = true;
   renderSidebar();
@@ -573,6 +636,7 @@ const validAddress = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || /^\+?[
 function compose() {
   if (S.active && ui.input) S.drafts.set(S.active, ui.input.value);
   stopTyping();
+  closeCustomize();
   Object.assign(S, { active: null, composing: { people: [] }, reply: null, editing: null, files: [] });
   renderSidebar();
   renderPane();
@@ -647,10 +711,11 @@ function showDetails(anchor, chat) {
   const box = anchor.getBoundingClientRect();
   const people = (chat.participants?.length ? chat.participants : [{ address: chat.chatIdentifier }]).map(p => h('div', { class: 'detail' }, personAvatar(p.address),
     h('span', {}, h('b', {}, nameOf(p.address)), h('small', {}, f.prettyAddress(p.address)))));
-  popMenu(box.left + box.width / 2 - 140, box.bottom + 6, [], h('div', { class: 'details' }, people));
+  popMenu(box.left + box.width / 2 - 140, box.bottom + 6, [{ label: 'Change Look…', run: () => customize('person') }], h('div', { class: 'details' }, people));
 }
 
 function renderPane() {
+  applyLook();
   if (!S.active && !S.composing) {
     ui = { ...ui, input: null };
     ui.pane.replaceChildren(h('div', { class: 'drag' }), h('div', { class: 'empty' }, 'No Conversation Selected'));
@@ -743,14 +808,17 @@ function renderShell() {
   ui.search = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search conversations', spellcheck: false, oninput: () => { S.search = ui.search.value; renderSidebar(); } });
   ui.banner = h('div', { class: 'banner', hidden: S.online }, 'Reconnecting to your Mac…');
   ui.pane = h('main', { class: 'pane' });
-  root.replaceChildren(h('div', { class: 'shell' },
+  ui.shell = h('div', { class: 'shell' },
     h('aside', { class: 'sidebar' },
       h('div', { class: 'sidebar-top' }, trafficLights(), h('button', { class: 'round', 'aria-label': 'New message', title: 'New message', onclick: compose }, icon('compose'))),
       h('label', { class: 'search' }, icon('search'), ui.search),
       ui.banner, h('div', { class: 'scroll' }, ui.pins, ui.list, ui.listNote),
-      h('button', { class: 'signout', onclick: signOut }, 'Disconnect from server')),
-    ui.pane));
-  setSidebar(true);
+      h('div', { class: 'sidebar-foot' },
+        h('button', { onclick: () => customize('everyone') }, 'Appearance'),
+        h('button', { onclick: signOut }, 'Disconnect from server'))),
+    ui.pane);
+  root.replaceChildren(ui.shell);
+  scene.setSidebar(true);
   renderSidebar();
   renderPane();
 }
@@ -758,6 +826,7 @@ function renderShell() {
 async function signOut() {
   if (!confirm('Disconnect from your BlueBubbles server? Your messages stay on your Mac.')) return;
   await api.logout();
+  closeCustomize();
   Object.assign(S, { info: null, active: null, composing: null, chats: new Map(), contacts: new Map(), search: '' });
   S.threads.clear();
   S.typing.clear();
@@ -808,12 +877,13 @@ function renderLogin({ url = '', error = '' } = {}) {
       },
     }, h('h1', {}, 'Timberline'), h('p', {}, 'Connect to the BlueBubbles server on your Mac.'),
     h('label', {}, 'Server address', address), h('label', {}, 'Server password', password), problem, button)));
-  setSidebar(false);
+  scene.setSidebar(false);
+  applyLook();
   address.focus();
 }
 
 addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeMenu();
+  if (event.key === 'Escape') { if (document.querySelector('.menu-layer')) closeMenu(); else closeCustomize(); }
   if (!(event.ctrlKey || event.metaKey) || !S.info) return;
   if (event.key === 'n') { event.preventDefault(); compose(); }
   if (event.key === 'f') { event.preventDefault(); ui.search.select(); }
@@ -825,7 +895,8 @@ addEventListener('drop', event => { event.preventDefault(); if (ui.input && even
 addEventListener('resize', () => renderComposer());
 setInterval(() => { if (S.info) renderSidebar(); }, 60_000); // keeps "Yesterday" honest
 
-setSidebar = await startScene(document.getElementById('still'), document.getElementById('live'));
+scene = startScene(document.getElementById('still'), document.getElementById('live'));
+S.photos = await api.backgrounds().catch(() => []);
 const resumed = await api.resume();
 if (resumed.info) enter(resumed.info);
 else renderLogin(resumed);

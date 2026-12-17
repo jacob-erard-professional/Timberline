@@ -1,8 +1,7 @@
-// The backdrop: the night photo, with its own brightest stars twinkling and light snow falling in front.
+// The backdrop: a photo or painted sky, with optional snow. The night photo's own brightest stars also twinkle.
+import { BACKGROUNDS, customId, paintBackground, photoUrl } from './looks.js';
 
-const PHOTO = 'backdrop.jpg';
-const SKY = 0.46; // the part of the photo, from the top, that is open sky
-const FOCUS = { x: 0.12, y: 0.4 }; // what to keep when the window crops the photo: the tall pines and the Milky Way
+const SKY = 0.46; // the part of the night photo, from the top, that is open sky
 const random = (low, high) => low + Math.random() * (high - low);
 
 /** Finds isolated bright points in the photo's sky, as fractions of the photo's size. */
@@ -27,16 +26,38 @@ function findStars(photo) {
   return stars.sort((a, b) => b.value - a.value).slice(0, 110);
 }
 
-/** Returns setSidebar(shown): keeps the photo framed in the space beside the sidebar. */
-export async function startScene(still, live) {
+const centered = { x: 0.5, y: 0.5 };
+
+/** Loads a background as { image, width, height, focus, stars }. */
+async function loadBackground(id) {
+  const custom = customId(id);
+  const background = custom ? { photo: photoUrl(custom), focus: centered } : BACKGROUNDS.find(b => b.id === id);
+  if (!background.photo) {
+    const image = new OffscreenCanvas(1600, 1000);
+    const ctx = image.getContext('2d');
+    paintBackground(ctx, background, 1600, 1000);
+    const pixels = ctx.getImageData(0, 0, 1600, 1000); // fine grain hides the bands in dark gradients
+    for (let i = 0; i < pixels.data.length; i += 4) { const grain = random(-3, 3); for (let c = 0; c < 3; c++) pixels.data[i + c] += grain; }
+    ctx.putImageData(pixels, 0, 0);
+    return { image, width: 1600, height: 1000, focus: centered, stars: [] };
+  }
+  const image = new Image();
+  image.src = background.photo;
+  await image.decode();
+  // Focus is what to keep when the window crops the photo.
+  return { image, width: image.naturalWidth, height: image.naturalHeight, focus: background.focus, stars: id === 'night' ? findStars(image) : [] };
+}
+
+/** setSidebar(shown) keeps the picture framed beside the sidebar. show({ background, dim, snow }) changes the scene. */
+export function startScene(still, live) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const photo = new Image();
-  photo.src = PHOTO;
-  await photo.decode();
-  const stars = findStars(photo);
+  const loaded = new Map();
+  let current = null, look = { dim: 0, snow: false }, wanted = '';
   let flakes = [], box = null, sidebar = false, width = 0, height = 0, frame = 0, last = 0;
 
   function paint() {
+    if (!current) return;
+    const { image, focus } = current;
     width = innerWidth;
     height = innerHeight;
     const ratio = devicePixelRatio || 1;
@@ -45,9 +66,9 @@ export async function startScene(still, live) {
     live.width = width;
     live.height = height;
     const left = sidebar ? document.querySelector('.sidebar')?.getBoundingClientRect().right ?? 0 : 0;
-    const scale = Math.max((width - left) / photo.naturalWidth, height / photo.naturalHeight);
-    const w = photo.naturalWidth * scale, h = photo.naturalHeight * scale;
-    box = { left, w, h, x: left + (width - left - w) * FOCUS.x, y: (height - h) * FOCUS.y };
+    const scale = Math.max((width - left) / current.width, height / current.height);
+    const w = current.width * scale, h = current.height * scale;
+    box = { left, w, h, x: left + (width - left - w) * focus.x, y: (height - h) * focus.y };
 
     const ctx = still.getContext('2d');
     ctx.scale(ratio, ratio);
@@ -56,17 +77,23 @@ export async function startScene(still, live) {
     ctx.beginPath();
     ctx.rect(left, 0, width - left, height);
     ctx.clip();
-    ctx.drawImage(photo, box.x, box.y, w, h);
+    ctx.drawImage(image, box.x, box.y, w, h);
     ctx.restore();
     if (left) { // behind the sidebar's glass, continue the scene as a reflection so no edge shows
+      ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, left, height);
       ctx.clip();
       ctx.translate(left * 2, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(photo, box.x, box.y, w, h);
+      ctx.drawImage(image, box.x, box.y, w, h);
+      ctx.restore();
     }
-    const count = Math.round(Math.min(170, Math.max(50, width * height / 11000)));
+    if (look.dim) {
+      ctx.fillStyle = `rgba(4, 7, 14, ${look.dim / 100})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+    const count = !look.snow ? 0 : Math.round(Math.min(170, Math.max(50, width * height / 11000)));
     flakes = Array.from({ length: count }, () => {
       const near = Math.random() ** 2.5;
       return { x: random(0, width), y: random(0, height), near, r: 0.5 + near * 1.7, fall: 12 + near * 34, sway: random(4, 14), phase: random(0, 7) };
@@ -75,12 +102,13 @@ export async function startScene(still, live) {
   }
 
   function draw(elapsed) {
+    if (!current) return;
     const ctx = live.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     const now = performance.now() / 1000;
-    for (const star of stars) {
+    for (const star of current.stars) {
       const x = box.x + star.x * box.w, y = box.y + star.y * box.h;
-      const pulse = Math.sin(now * star.speed + star.phase);
+      const pulse = Math.sin(now * star.speed + star.phase) * (1 - look.dim / 100);
       if (pulse <= 0 || x < box.left || x > width) continue;
       const r = 2.5 + pulse * 4;
       const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -111,17 +139,40 @@ export async function startScene(still, live) {
     last = time;
   }
 
-  // Snow only falls while you're looking at it, so the app costs nothing in the background.
+  // Things only move while you're looking at them, so the app costs nothing in the background.
   function update() {
     cancelAnimationFrame(frame);
-    if (!document.hidden && document.hasFocus() && !reduced.matches) frame = requestAnimationFrame(loop);
+    if (current && (look.snow || current.stars.length) && !document.hidden && document.hasFocus() && !reduced.matches) frame = requestAnimationFrame(loop);
   }
 
-  paint();
-  update();
+  /** Leaves a copy of the old picture on top and fades it away. */
+  function crossfade() {
+    if (!still.width || reduced.matches) return;
+    const ghost = still.cloneNode();
+    ghost.removeAttribute('id');
+    ghost.getContext('2d').drawImage(still, 0, 0);
+    still.after(ghost);
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' }).onfinish = () => ghost.remove();
+  }
+
+  async function show(next) {
+    const { background } = next;
+    wanted = background;
+    if (!loaded.has(background)) loaded.set(background, loadBackground(background));
+    let scene;
+    try { scene = await loaded.get(background); } catch { loaded.delete(background); if (background !== 'night') await show({ ...next, background: 'night' }); return; }
+    if (wanted !== background) return; // another conversation was opened while this loaded
+    if (scene === current && next.dim === look.dim && next.snow === look.snow) return;
+    if (current && scene !== current) crossfade();
+    current = scene;
+    look = next;
+    paint();
+    update();
+  }
+
   addEventListener('resize', paint);
   for (const name of ['focus', 'blur']) addEventListener(name, update);
   document.addEventListener('visibilitychange', update);
   reduced.addEventListener('change', update);
-  return shown => { sidebar = shown; paint(); };
+  return { show, setSidebar(shown) { sidebar = shown; paint(); } };
 }

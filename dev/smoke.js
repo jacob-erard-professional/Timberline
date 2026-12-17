@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import electron from 'electron';
 import { _electron } from 'playwright-core';
 import { startMock } from './mock-server.js';
@@ -11,6 +12,21 @@ import { startMock } from './mock-server.js';
 const out = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'timberline-shots-'));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'timberline-profile-'));
 const mock = await startMock({ port: 0 });
+/** A PNG that is orange on the left and blue on the right, so a screenshot proves which picture is showing. */
+function testPhoto(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]), size = Buffer.alloc(4), crc = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([size, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.from([0, ...Array.from({ length: width }, (_, x) => (x < width / 2 ? [240, 130, 30] : [30, 90, 240])).flat()]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(height).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+}
 const launch = () => _electron.launch({ executablePath: process.env.TIMBERLINE_BIN ?? electron, args: [...(process.env.TIMBERLINE_BIN ? [] : ['.']), '--use-mock-keychain'], env: { ...process.env, TIMBERLINE_PROFILE: profile } });
 let app = await launch();
 const problems = [];
@@ -129,6 +145,45 @@ try {
     await page.keyboard.press('Escape');
   }
 
+  // Looks: a person's own look must not leak into other conversations, and "Everyone" must not override it.
+  const pane = page.locator('.pane');
+  const style = () => pane.getAttribute('data-style');
+  const panel = page.locator('.panel');
+  const openLook = async () => { await page.locator('.who').click(); await page.getByRole('menuitem', { name: 'Change Look…' }).click(); await panel.waitFor(); };
+  await page.locator('.transcript').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await openLook();
+  for (const [name, background] of [['Frost', 'Glacier'], ['Northern Lights', 'Aurora'], ['Campfire', 'Embers'], ['Postcard', 'Alpenglow'], ['Neon', 'Midnight'], ['Trail Radio', 'Deep Pines']]) {
+    await panel.getByRole('group', { name: 'Background' }).getByTitle(background, { exact: true }).click();
+    await panel.getByRole('group', { name: 'Message style' }).getByTitle(name, { exact: true }).click();
+    await page.waitForTimeout(700);
+    await shot(`look-${name.toLowerCase().replace(' ', '-')}`);
+  }
+  assert.equal(await style(), 'radio');
+  await panel.getByLabel('Choose a photo').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: testPhoto(3200, 1800) });
+  await panel.getByTitle('Your photo 1', { exact: true }).waitFor();
+  assert.equal(await panel.getByTitle('Your photo 1', { exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.getByLabel('Darken background').inputValue(), '30');
+  await panel.getByRole('group', { name: 'Message style' }).getByTitle('Postcard').click();
+  await page.waitForTimeout(700);
+  await shot('look-own-photo');
+  const [left, right] = await page.evaluate(() => {
+    const still = document.getElementById('still'), ctx = still.getContext('2d');
+    return [0.35, 0.95].map(x => [...ctx.getImageData(still.width * x, still.height * 0.5, 1, 1).data]);
+  });
+  assert.ok(left[0] > left[2] + 60 && right[2] > right[0] + 60, `your own photo must be on screen, got ${left} and ${right}`);
+  await panel.getByRole('button', { name: 'Everyone', exact: true }).click();
+  assert.equal(await style(), 'imessage', 'Everyone previews the shared look');
+  await panel.getByRole('group', { name: 'Message style' }).getByTitle('Campfire').click();
+  await panel.getByRole('button', { name: 'Done' }).click();
+  assert.equal(await style(), 'postcard', 'own look wins');
+  await page.locator('.pin').click();
+  assert.equal(await style(), 'campfire', 'other conversations use the shared look');
+  await page.waitForTimeout(700);
+  await shot('look-group');
+  await page.locator('.chat', { hasText: 'Maya' }).click();
+  assert.equal(await style(), 'postcard');
+  await page.waitForTimeout(500);
+
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 520));
   await page.waitForTimeout(900);
   await shot('8-small');
@@ -144,7 +199,14 @@ try {
     await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
     await closed;
     app = await launch();
-    await (await app.firstWindow()).locator('.chat', { hasText: 'Maya' }).waitFor({ timeout: 15_000 });
+    const again = await app.firstWindow();
+    await again.locator('.chat', { hasText: 'Maya' }).click({ timeout: 15_000 });
+    assert.equal(await again.locator('.pane').getAttribute('data-style'), 'postcard', 'looks must survive a restart');
+    await again.locator('.who').click();
+    await again.getByRole('menuitem', { name: 'Change Look…' }).click();
+    await again.getByRole('button', { name: 'Delete your photo 1' }).click();
+    await again.getByTitle('Snowy Night', { exact: true }).and(again.locator('[aria-pressed="true"]')).waitFor();
+    assert.deepEqual(fs.readdirSync(path.join(profile, 'backgrounds')), []);
   } else {
     console.log('No keyring here, so the saved login was not tested.');
   }

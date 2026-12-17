@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, protocol, safeStorage, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -15,6 +16,8 @@ const fontPath = path.join(path.dirname(createRequire(import.meta.url).resolve('
 
 if (process.env.TIMBERLINE_PROFILE) app.setPath('userData', process.env.TIMBERLINE_PROFILE);
 const credentialsPath = () => path.join(app.getPath('userData'), 'server.json');
+const backgroundsDir = () => path.join(app.getPath('userData'), 'backgrounds');
+const BACKGROUND_FILE = /^([0-9a-f-]{36})\.jpg$/;
 
 let win = null;
 let tray = null;
@@ -100,6 +103,11 @@ async function serveMedia(request) {
 function serveApp(request) {
   const { pathname } = new URL(request.url);
   if (pathname === '/inter.woff2') return net.fetch(pathToFileURL(fontPath).href);
+  if (pathname.startsWith('/backgrounds/')) {
+    const name = pathname.slice('/backgrounds/'.length);
+    if (!BACKGROUND_FILE.test(name)) return new Response(null, { status: 404 });
+    return net.fetch(pathToFileURL(path.join(backgroundsDir(), name)).href);
+  }
   const file = path.join(rendererDir, decodeURIComponent(pathname));
   if (!file.startsWith(rendererDir + path.sep)) return new Response(null, { status: 403 });
   return net.fetch(pathToFileURL(file).href);
@@ -172,6 +180,25 @@ const handlers = {
     if (!response.ok) throw new Error("The server couldn't find that attachment.");
     await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(filePath));
     return true;
+  },
+  /** Your own background photos, oldest first. */
+  backgrounds() {
+    fs.mkdirSync(backgroundsDir(), { recursive: true });
+    return fs.readdirSync(backgroundsDir()).filter(name => BACKGROUND_FILE.test(name))
+      .map(name => ({ id: name.slice(0, -4), added: fs.statSync(path.join(backgroundsDir(), name)).mtimeMs }))
+      .sort((a, b) => a.added - b.added).map(photo => photo.id);
+  },
+  addBackground(data) {
+    const bytes = Buffer.from(data);
+    if (bytes.length > 30 * 1024 * 1024 || bytes.readUInt16BE(0) !== 0xffd8) throw new Error("That picture can't be used as a background.");
+    const id = randomUUID();
+    fs.mkdirSync(backgroundsDir(), { recursive: true });
+    fs.writeFileSync(path.join(backgroundsDir(), `${id}.jpg`), bytes);
+    return id;
+  },
+  removeBackground(id) {
+    if (!BACKGROUND_FILE.test(`${id}.jpg`)) throw new Error('Unknown background.');
+    fs.rmSync(path.join(backgroundsDir(), `${id}.jpg`), { force: true });
   },
   async openExternal(url) {
     if (['http:', 'https:'].includes(new URL(url).protocol)) await shell.openExternal(url);
