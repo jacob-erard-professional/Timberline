@@ -11,8 +11,9 @@ import { ServerClient } from './client.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rendererDir = path.join(here, '../renderer');
 const iconPath = path.join(here, '../../build/icon.png');
-const fontPath = path.join(path.dirname(createRequire(import.meta.url).resolve('@fontsource-variable/inter/package.json')),
-  'files/inter-latin-opsz-normal.woff2');
+const FONTS = { inter: 'opsz', nunito: 'wght', 'jetbrains-mono': 'wght', lora: 'wght' };
+const fontPath = name => path.join(path.dirname(createRequire(import.meta.url).resolve(`@fontsource-variable/${name}/package.json`)),
+  `files/${name}-latin-${FONTS[name]}-normal.woff2`);
 
 if (process.env.TIMBERLINE_PROFILE) app.setPath('userData', process.env.TIMBERLINE_PROFILE);
 const credentialsPath = () => path.join(app.getPath('userData'), 'server.json');
@@ -102,7 +103,8 @@ async function serveMedia(request) {
 
 function serveApp(request) {
   const { pathname } = new URL(request.url);
-  if (pathname === '/inter.woff2') return net.fetch(pathToFileURL(fontPath).href);
+  const font = /^\/([a-z-]+)\.woff2$/.exec(pathname)?.[1];
+  if (font && Object.hasOwn(FONTS, font)) return net.fetch(pathToFileURL(fontPath(font)).href);
   if (pathname.startsWith('/backgrounds/')) {
     const name = pathname.slice('/backgrounds/'.length);
     if (!BACKGROUND_FILE.test(name)) return new Response(null, { status: 404 });

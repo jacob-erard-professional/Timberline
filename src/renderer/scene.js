@@ -1,4 +1,4 @@
-// The backdrop: a photo or painted sky, with optional snow. The night photo's own brightest stars also twinkle.
+// The backdrop: a photo or painted sky, with something optionally drifting in front. The night photo's own brightest stars also twinkle.
 import { BACKGROUNDS, customId, paintBackground, photoUrl } from './looks.js';
 
 const SKY = 0.46; // the part of the night photo, from the top, that is open sky
@@ -48,11 +48,62 @@ async function loadBackground(id) {
   return { image, width: image.naturalWidth, height: image.naturalHeight, focus: background.focus, stars: id === 'night' ? findStars(image) : [] };
 }
 
-/** setSidebar(shown) keeps the picture framed beside the sidebar. show({ background, dim, snow }) changes the scene. */
+const GLYPHS = [...'01<>/{}[]=+*#$%&;:アイウエオカキクケコサシスセソ'];
+
+/** What can drift past. `up` rises, `size` is the radius range, and `draw` paints one at 0,0 with `f.near` from 0 (far) to 1 (near). */
+const DRIFT = {
+  snow: { count: 1, size: [0.5, 2.2], speed: [12, 46], draw(ctx, f) {
+    ctx.globalAlpha = 0.16 + f.near * 0.4;
+    ctx.fillStyle = '#dfe7f5';
+    ctx.beginPath();
+    ctx.arc(0, 0, f.r, 0, 7);
+    ctx.fill();
+  } },
+  hearts: { count: 0.3, size: [4, 11], speed: [10, 30], draw(ctx, f, now) {
+    ctx.globalAlpha = 0.4 + f.near * 0.4;
+    ctx.fillStyle = f.tone > 0.5 ? '#ff86b6' : '#fff';
+    ctx.rotate(Math.sin(now + f.phase) * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(0, f.r);
+    ctx.bezierCurveTo(-f.r * 1.7, -f.r * 0.2, -f.r * 0.8, -f.r * 1.3, 0, -f.r * 0.45);
+    ctx.bezierCurveTo(f.r * 0.8, -f.r * 1.3, f.r * 1.7, -f.r * 0.2, 0, f.r);
+    ctx.fill();
+  } },
+  code: { count: 0.3, size: [10, 15], speed: [40, 120], tail: 14, draw(ctx, f, now) {
+    ctx.font = `${f.r}px 'JetBrains Mono', monospace`;
+    for (let i = 0; i < 14; i++) {
+      ctx.globalAlpha = (0.2 + f.near * 0.35) * (1 - i / 14);
+      ctx.fillStyle = i ? '#2bff7a' : '#d6ffe2';
+      ctx.fillText(GLYPHS[Math.floor(f.tone * 997 + i * 7 + now * (i ? 0.6 : 8)) % GLYPHS.length], 0, -i * f.r * 1.15);
+    }
+  } },
+  fireflies: { count: 0.28, size: [1.2, 2.6], speed: [3, 10], up: true, draw(ctx, f, now) {
+    const r = f.r * 5, glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    glow.addColorStop(0, '#ffe9a8');
+    glow.addColorStop(0.2, '#ffc45ca0');
+    glow.addColorStop(1, '#ffb04000');
+    ctx.globalAlpha = Math.max(0, Math.sin(now * (0.5 + f.tone) + f.phase)) * 0.9;
+    ctx.fillStyle = glow;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+  } },
+  bubbles: { count: 0.4, size: [2, 9], speed: [14, 44], up: true, draw(ctx, f) {
+    ctx.globalAlpha = 0.25 + f.near * 0.35;
+    ctx.strokeStyle = '#d8fbff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.r, 0, 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, f.r * 0.65, 3.6, 4.6);
+    ctx.stroke();
+  } },
+};
+
+/** setSidebar(shown) keeps the picture framed beside the sidebar. show({ background, dim, effect }) changes the scene. */
 export function startScene(still, live) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const loaded = new Map();
-  let current = null, look = { dim: 0, snow: false }, wanted = '';
+  let current = null, look = { dim: 0, effect: 'none' }, wanted = '';
   let flakes = [], box = null, sidebar = false, width = 0, height = 0, frame = 0, last = 0;
 
   function paint() {
@@ -93,10 +144,12 @@ export function startScene(still, live) {
       ctx.fillStyle = `rgba(4, 7, 14, ${look.dim / 100})`;
       ctx.fillRect(0, 0, width, height);
     }
-    const count = !look.snow ? 0 : Math.round(Math.min(170, Math.max(50, width * height / 11000)));
+    const drift = DRIFT[look.effect];
+    const count = !drift ? 0 : Math.round(Math.min(170, Math.max(50, width * height / 11000)) * drift.count);
+    const between = ([low, high], t) => low + (high - low) * t;
     flakes = Array.from({ length: count }, () => {
       const near = Math.random() ** 2.5;
-      return { x: random(0, width), y: random(0, height), near, r: 0.5 + near * 1.7, fall: 12 + near * 34, sway: random(4, 14), phase: random(0, 7) };
+      return { x: random(0, width), y: random(0, height), near, r: between(drift.size, near), fall: between(drift.speed, near) * (drift.up ? -1 : 1), sway: drift.tail ? 0 : random(4, 14), phase: random(0, 7), tone: Math.random() };
     });
     draw(0);
   }
@@ -118,23 +171,25 @@ export function startScene(still, live) {
       ctx.fillStyle = glow;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-    ctx.fillStyle = '#dfe7f5';
+    const drift = DRIFT[look.effect];
     for (const f of flakes) {
+      const past = 14 + (drift.tail ?? 0) * f.r * 1.2; // far enough off screen that nothing pops out of view
       f.y += f.fall * elapsed;
-      f.x += (Math.sin(now * 0.7 + f.phase) * f.sway + 4) * elapsed;
-      if (f.y > height + 4) { f.y = -4; f.x = random(0, width); }
-      if (f.x > width + 4) f.x = -4;
-      ctx.globalAlpha = 0.16 + f.near * 0.4;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, 7);
-      ctx.fill();
+      if (f.sway) f.x += (Math.sin(now * 0.7 + f.phase) * f.sway + 4) * elapsed;
+      if (f.y > height + past) { f.y = -14; f.x = random(0, width); }
+      if (f.y < -past) { f.y = height + 14; f.x = random(0, width); }
+      if (f.x > width + 14) f.x = -14;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      drift.draw(ctx, f, now);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }
 
   function loop(time) {
     frame = requestAnimationFrame(loop);
-    if (time - last < 32) return; // 30 fps is plenty for snow
+    if (time - last < 32) return; // 30 fps is plenty for drifting
     draw(Math.min((time - last) / 1000, 0.1));
     last = time;
   }
@@ -142,7 +197,7 @@ export function startScene(still, live) {
   // Things only move while you're looking at them, so the app costs nothing in the background.
   function update() {
     cancelAnimationFrame(frame);
-    if (current && (look.snow || current.stars.length) && !document.hidden && document.hasFocus() && !reduced.matches) frame = requestAnimationFrame(loop);
+    if (current && (flakes.length || current.stars.length) && !document.hidden && document.hasFocus() && !reduced.matches) frame = requestAnimationFrame(loop);
   }
 
   /** Leaves a copy of the old picture on top and fades it away. */
@@ -162,7 +217,7 @@ export function startScene(still, live) {
     let scene;
     try { scene = await loaded.get(background); } catch { loaded.delete(background); if (background !== 'night') await show({ ...next, background: 'night' }); return; }
     if (wanted !== background) return; // another conversation was opened while this loaded
-    if (scene === current && next.dim === look.dim && next.snow === look.snow) return;
+    if (scene === current && next.dim === look.dim && next.effect === look.effect) return;
     if (current && scene !== current) crossfade();
     current = scene;
     look = next;

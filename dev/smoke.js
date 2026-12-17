@@ -172,8 +172,34 @@ try {
   });
   assert.ok(left[0] > left[2] + 60 && right[2] > right[0] + 60, `your own photo must be on screen, got ${left} and ${right}`);
   await panel.getByRole('button', { name: 'Everyone', exact: true }).click();
+  assert.equal(await page.locator('body').getAttribute('data-theme'), 'timberline');
+  const themes = panel.getByRole('group', { name: 'App theme' });
+  for (const name of ['Cute', 'Hacker', 'Vaporwave', 'Cozy Cabin', 'Deep Sea', 'Daylight']) {
+    await themes.getByTitle(name, { exact: true }).click();
+    await page.waitForTimeout(700);
+    await shot(`theme-${name.toLowerCase().replace(' ', '-')}-panel`);
+    await panel.getByRole('button', { name: 'Done' }).click();
+    await page.locator('.pin').click();
+    await page.waitForTimeout(700);
+    await shot(`theme-${name.toLowerCase().replace(' ', '-')}`);
+    if (['Cute', 'Hacker'].includes(name)) {
+      await input.fill('looking good');
+      await bubble('on it').last().click({ button: 'right' });
+      await page.locator('.menu').waitFor();
+      await shot(`theme-${name.toLowerCase()}-menu`);
+      await page.keyboard.press('Escape');
+      await input.fill('');
+    }
+    await page.locator('.chat', { hasText: 'Maya' }).click();
+    assert.equal(await style(), 'postcard', 'a new theme must not replace a person\'s own look');
+    await page.getByRole('button', { name: 'Appearance' }).click();
+  }
+  assert.equal(await page.locator('body').getAttribute('data-theme'), 'daylight');
+  await themes.getByTitle('Timberline', { exact: true }).click();
   assert.equal(await style(), 'imessage', 'Everyone previews the shared look');
   await panel.getByRole('group', { name: 'Message style' }).getByTitle('Campfire').click();
+  await page.waitForTimeout(400);
+  await shot('look-everyone');
   await panel.getByRole('button', { name: 'Done' }).click();
   assert.equal(await style(), 'postcard', 'own look wins');
   await page.locator('.pin').click();

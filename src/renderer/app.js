@@ -1,7 +1,7 @@
 import { h, icon, reconcile } from './dom.js';
 import * as f from './format.js';
 import { startScene } from './scene.js';
-import { lookKey, resolveLook, withoutPhoto } from './looks.js';
+import { isLight, lookKey, resolveLook, withoutPhoto } from './looks.js';
 import { appearancePanel } from './appearance.js';
 
 const api = window.api;
@@ -57,6 +57,8 @@ const lookFor = scope => resolveLook(S.photos, S.looks.everyone, scope === 'pers
 
 function applyLook() {
   const look = lookFor(S.customizing ?? 'person');
+  document.body.dataset.theme = look.theme;
+  document.body.dataset.backdrop = isLight(look) ? 'light' : 'dark';
   if (ui.pane) ui.pane.dataset.style = look.style;
   scene.show(look);
   keepPinned(); // message styles differ in height
@@ -65,7 +67,11 @@ function applyLook() {
 function saveLook(scope, change) {
   const people = { ...S.looks.people };
   let { everyone } = S.looks;
-  if (scope === 'everyone') everyone = change ? { ...everyone, ...change } : {};
+  if (scope === 'everyone') {
+    // A new theme, or a reset, starts from that theme's own background, style and effect.
+    if (!change || change.theme) everyone = { theme: change?.theme ?? everyone.theme };
+    else everyone = { ...everyone, ...change };
+  }
   else {
     const key = lookKey(S.chats.get(S.active));
     if (change) people[key] = { ...people[key], ...change };
@@ -83,7 +89,7 @@ function customize(scope) {
   ui.panel = appearancePanel({
     top: trafficLights(), person: chat ? title(chat) : null, scope: S.customizing, photos: () => S.photos,
     read: lookFor, write: saveLook, reset: which => saveLook(which, null),
-    isCustomized: which => Object.keys((which === 'person' ? personLook() : S.looks.everyone) ?? {}).length > 0,
+    isCustomized: which => Object.keys((which === 'person' ? personLook() : S.looks.everyone) ?? {}).some(key => key !== 'theme'),
     onScope: which => { S.customizing = which; applyLook(); },
     addPhoto: async bytes => { const id = await api.addBackground(bytes); S.photos = [...S.photos, id]; return id; },
     removePhoto: async id => {
