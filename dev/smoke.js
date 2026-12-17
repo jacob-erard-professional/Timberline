@@ -152,11 +152,18 @@ try {
   const panel = page.locator('.panel');
   const openLook = async () => { await page.locator('.who').click(); await page.getByRole('menuitem', { name: 'Change Look…' }).click(); await panel.waitFor(); };
   await page.locator('.transcript').evaluate(el => { el.scrollTop = el.scrollHeight; });
-  const showAll = which => panel.getByRole('group', { name: `${which} groups` }).getByRole('button', { name: 'All' }).click();
+  // Opens the folder holding a tile: search for it, then clear the search, which lands on the folders.
+  const reveal = async (which, name) => { const search = panel.getByLabel(`Search ${which}`); await search.fill(name); await search.fill(''); };
+  const openFolder = async (which, group) => {
+    const back = panel.getByRole('group', { name: `${which} folder`, exact: true }).getByRole('button', { name: 'Folders' });
+    if (await back.isVisible()) await back.click();
+    await panel.getByRole('group', { name: `${which} folders` }).getByTitle(group, { exact: true }).click();
+  };
   await openLook();
-  await showAll('Background');
   for (const [name, background] of [['Frost', 'Glacier'], ['Northern Lights', 'Aurora'], ['Campfire', 'Embers'], ['Postcard', 'Alpenglow'], ['Neon', 'Midnight'], ['Trail Radio', 'Deep Pines']]) {
+    await panel.getByLabel('Search backgrounds').fill(background);
     await panel.getByRole('group', { name: 'Background' }).getByTitle(background, { exact: true }).click();
+    await panel.getByLabel('Search backgrounds').fill('');
     await panel.getByRole('group', { name: 'Message style' }).getByTitle(name, { exact: true }).click();
     await page.waitForTimeout(700);
     await shot(`look-${name.toLowerCase().replace(' ', '-')}`);
@@ -178,7 +185,7 @@ try {
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'timberline');
   const themes = panel.getByRole('group', { name: 'App theme' });
   for (const name of ['Cute', 'Hacker', 'Vaporwave', 'Cozy Cabin', 'Deep Sea', 'Daylight']) {
-    await showAll('App theme');
+    await panel.getByLabel('Search themes').fill(name);
     await themes.getByTitle(name, { exact: true }).click();
     await page.waitForTimeout(700);
     await shot(`theme-${name.toLowerCase().replace(' ', '-')}-panel`);
@@ -202,28 +209,36 @@ try {
 
   // Narrowing the list, then a look at every theme.
   const tiles = () => themes.locator('.tile:visible').count();
-  await panel.getByRole('button', { name: 'Space' }).first().click();
+  await panel.getByLabel('Search themes').fill('');
+  await openFolder('App theme', 'Space');
   assert.equal(await tiles(), 6);
+  await page.waitForTimeout(500);
+  await shot('folder-space');
+  await panel.getByRole('group', { name: 'App theme folder', exact: true }).getByRole('button', { name: 'Folders' }).click();
+  await page.waitForTimeout(500);
+  await shot('folders');
   await panel.getByLabel('Search themes').fill('dragon');
   assert.equal(await tiles(), 1);
   await panel.getByLabel('Search themes').fill('');
-  await showAll('App theme');
-  assert.equal(await tiles(), 57);
   await panel.getByRole('button', { name: 'Done' }).click();
   await page.locator('.pin').click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await showAll('App theme');
   fs.mkdirSync(path.join(out, 'all'), { recursive: true });
-  for (const id of await themes.locator('.tile').evaluateAll(all => all.map(tile => tile.dataset.id))) {
+  let seen = 0;
+  for (const group of ['Nature', 'Space', 'Cute', 'Cozy', 'Retro', 'Dark', 'Holidays']) for (const id of await themes.locator('.tile').evaluateAll((all, g) => all.map(t => t.dataset.id), group)) {
+    await openFolder('App theme', group);
+    if (!(await themes.locator(`[data-id="${id}"]`).isVisible())) continue;
+    seen++;
     await themes.locator(`[data-id="${id}"]`).click();
     await page.waitForTimeout(550);
     assert.equal(await page.locator('body').getAttribute('data-theme'), id);
     await page.screenshot({ path: path.join(out, 'all', `${id}.png`) });
   }
+  assert.equal(seen, 58, 'every theme sits in a folder');
   await panel.getByRole('button', { name: 'Done' }).click();
   await page.locator('.chat', { hasText: 'Maya' }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await showAll('App theme');
+  await panel.getByLabel('Search themes').fill('Timberline');
 
   await themes.getByTitle('Timberline', { exact: true }).click();
   assert.equal(await style(), 'imessage', 'Whole app previews the shared look');
@@ -261,7 +276,7 @@ try {
     await again.locator('.who').click();
     await again.getByRole('menuitem', { name: 'Change Look…' }).click();
     await again.getByRole('button', { name: 'Delete your photo 1' }).click();
-    await again.getByTitle('Snowy Night', { exact: true }).and(again.locator('[aria-pressed="true"]')).waitFor();
+    await again.getByTitle('Snowy Night', { exact: true }).and(again.locator('[aria-pressed="true"]')).waitFor({ state: 'attached' });
     assert.deepEqual(fs.readdirSync(path.join(profile, 'backgrounds')), []);
   } else {
     console.log('No keyring here, so the saved login was not tested.');

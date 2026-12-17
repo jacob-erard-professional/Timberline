@@ -32,20 +32,51 @@ const unpainted = new IntersectionObserver(entries => {
   }
 });
 
-/** Buttons that narrow `tiles` to one group. `items` are the { id, name, group } behind the tiles; `start` is the chosen one. */
-function groupFilter(tiles, items, start, search) {
-  let group = items.find(item => item.id === start)?.group ?? 'All';
-  const buttons = ['All', ...GROUPS].map(name => h('button', { 'data-group': name, onclick: () => { group = name; if (search) search.value = ''; update(); } }, name));
-  const empty = h('p', { class: 'panel-note', hidden: true }, 'No themes match.');
+const PHOTOS = 'Your Photos';
+
+/**
+ * Shows `tiles` a folder at a time. `items` are the { id, name, group } behind the tiles; anything else, such as your photos,
+ * goes in a Your Photos folder. `cover(id)` draws a picture for a folder's cover. Opens on the folder holding `start`. Typing in `search` looks through every folder.
+ */
+function folderView(tiles, items, start, search, cover) {
+  const label = tiles.getAttribute('aria-label');
+  const groupOf = id => items.find(item => item.id === id)?.group ?? PHOTOS;
+  let open = start ? groupOf(start) : null;
+  const folders = h('div', { class: 'tiles folders', role: 'group', 'aria-label': `${label} folders` });
+  const title = h('span', {});
+  const back = h('button', { class: 'back', onclick: () => { open = null; update(); } }, icon('back'), 'Folders');
+  const bar = h('div', { class: 'folder-bar', role: 'group', 'aria-label': `${label} folder` }, back, title);
+  const empty = h('p', { class: 'panel-note', hidden: true }, 'Nothing matches.');
+  const entries = () => [...tiles.children].map(el => ({ el, id: el.querySelector('.tile')?.dataset.id ?? el.dataset.id }));
+
+  function buildFolders() {
+    const groups = [...(entries().some(e => groupOf(e.id) === PHOTOS) ? [PHOTOS] : []), ...GROUPS];
+    folders.replaceChildren(...groups.map(group => {
+      const inside = entries().filter(e => groupOf(e.id) === group && e.id !== 'add');
+      const covers = inside.slice(0, 4).map(e => h('span', { class: 'cover' }, cover(e.id)));
+      return h('button', { class: 'tile folder', title: group, onclick: () => { open = group; update(); } },
+        h('span', { class: 'tile-picture' }, covers.length ? covers : icon('plus')),
+        h('span', { class: 'tile-name' }, `${group} · ${inside.length}`));
+    }));
+  }
+
   function update() {
     const words = search?.value.trim().toLowerCase() ?? '';
-    const shown = new Set(items.filter(item => (words ? `${item.name} ${item.group}`.toLowerCase().includes(words) : group === 'All' || item.group === group)).map(item => item.id));
-    for (const tile of tiles.querySelectorAll('.tile[data-id]')) if (items.some(item => item.id === tile.dataset.id)) tile.hidden = !shown.has(tile.dataset.id);
-    for (const button of buttons) button.setAttribute('aria-pressed', !words && button.dataset.group === group);
-    empty.hidden = shown.size > 0;
+    let shown = 0;
+    for (const { el, id } of entries()) {
+      const item = items.find(i => i.id === id);
+      const visible = words ? !!item && `${item.name} ${item.group}`.toLowerCase().includes(words) : groupOf(id) === open;
+      el.hidden = !visible;
+      shown += visible;
+    }
+    folders.hidden = !!words || !!open;
+    tiles.hidden = bar.hidden = !folders.hidden;
+    bar.hidden ||= !!words;
+    title.textContent = open ?? '';
+    empty.hidden = folders.hidden ? shown > 0 : true;
   }
   search?.addEventListener('input', update);
-  return { bar: h('div', { class: 'groups', role: 'group', 'aria-label': `${tiles.getAttribute('aria-label')} groups` }, buttons), empty, update };
+  return { parts: [folders, bar, tiles, empty], update, rebuild() { buildFolders(); update(); }, open(group) { open = group; if (search) search.value = ''; update(); } };
 }
 
 const sample = (mine, text) => h('div', { class: `row first ${mine ? 'mine' : 'theirs'}`, 'data-from': mine ? 'You' : 'Them' },
@@ -62,9 +93,12 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
   const effect = h('select', { 'aria-label': 'Floating effect', onchange: () => { write(scope, { effect: effect.value }); syncReset(); } }, EFFECTS.map(e => h('option', { value: e.id }, e.name)));
   const themes = h('div', { class: 'tiles', role: 'group', 'aria-label': 'App theme' });
   const themeSearch = h('input', { type: 'search', placeholder: `Search ${THEMES.length} themes`, 'aria-label': 'Search themes', spellcheck: false });
-  const themeFilter = groupFilter(themes, THEMES, read('everyone').theme, themeSearch);
-  const backgroundFilter = groupFilter(backgrounds, BACKGROUNDS, read(scope).background);
-  const themeSection = h('div', {}, h('h3', {}, 'App theme'), h('label', { class: 'search' }, icon('search'), themeSearch), themeFilter.bar, themes, themeFilter.empty);
+  const backgroundSearch = h('input', { type: 'search', placeholder: `Search ${BACKGROUNDS.length} backgrounds`, 'aria-label': 'Search backgrounds', spellcheck: false });
+  const backgroundOf = id => BACKGROUNDS.find(b => b.id === id);
+  const themeFolders = folderView(themes, THEMES, read('everyone').theme, themeSearch, id => thumbnail(backgroundOf(THEMES.find(t => t.id === id).background)));
+  const backgroundFolders = folderView(backgrounds, BACKGROUNDS, read(scope).background, backgroundSearch,
+    id => (backgroundOf(id) ? thumbnail(backgroundOf(id)) : h('img', { src: photoUrl(customId(id)), alt: '' })));
+  const themeSection = h('div', {}, h('h3', {}, 'App theme'), h('label', { class: 'search' }, icon('search'), themeSearch), themeFolders.parts);
   const resetButton = h('button', { class: 'reset', onclick: () => { reset(scope); sync(); } });
   const note = h('p', { class: 'panel-note' });
   const picker = h('input', {
@@ -77,6 +111,7 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
         const id = await addPhoto(await preparePhoto(file));
         write(scope, { background: `photo:${id}`, dim: PHOTO_DIM });
         buildBackgrounds();
+        backgroundFolders.open(PHOTOS);
         sync();
       } catch (error) { onError(error.message); }
     },
@@ -89,9 +124,9 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
       ...photos().map((id, i) => h('div', { class: 'tile-wrap' },
         tile(`photo:${id}`, `Your photo ${i + 1}`, h('img', { src: photoUrl(id), alt: '' }), () => write(scope, { background: `photo:${id}`, dim: PHOTO_DIM })),
         h('button', { class: 'remove', 'aria-label': `Delete your photo ${i + 1}`, title: 'Delete', onclick: async () => { try { await removePhoto(id); } catch (error) { onError(error.message); } buildBackgrounds(); sync(); } }, icon('close')))),
-      h('button', { class: 'tile add', onclick: () => picker.click() }, h('span', { class: 'tile-picture' }, icon('plus')), h('span', { class: 'tile-name' }, 'Add Photo')),
+      h('button', { class: 'tile add', 'data-id': 'add', onclick: () => picker.click() }, h('span', { class: 'tile-picture' }, icon('plus')), h('span', { class: 'tile-name' }, 'Add Photo')),
       ...BACKGROUNDS.map(b => tile(b.id, b.name, thumbnail(b), () => write(scope, { background: b.id, dim: 0 }))));
-    backgroundFilter.update();
+    backgroundFolders.rebuild();
   }
 
   function syncReset() {
@@ -119,14 +154,14 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
     h('span', { class: 'sample', 'data-style': t.style }, h('span', { class: 'messages' }, sample(false, 'Hey'), sample(true, 'Hi')))), () => write(scope, { theme: t.id }))));
   styles.append(...STYLES.map(s => tile(s.id, s.name, h('span', { class: 'sample', 'data-style': s.id }, h('span', { class: 'messages' }, sample(false, 'You up?'), sample(true, 'Always'))), () => write(scope, { style: s.id }))));
   buildBackgrounds();
-  themeFilter.update();
+  themeFolders.rebuild();
   sync();
 
   return h('aside', { class: 'sidebar panel', 'aria-label': 'Settings' },
     h('div', { class: 'sidebar-top' }, top, h('button', { class: 'done', onclick: onClose }, 'Done')),
     h('h2', {}, 'Settings'), scopes, note,
     h('div', { class: 'scroll' }, themeSection,
-      h('h3', {}, 'Background'), backgroundFilter.bar, backgrounds, picker,
+      h('h3', {}, 'Background'), h('label', { class: 'search' }, icon('search'), backgroundSearch), backgroundFolders.parts, picker,
       h('label', { class: 'setting' }, 'Darken', dim),
       h('label', { class: 'setting' }, 'Floating effect', effect),
       h('h3', {}, 'Messages'), styles, resetButton,

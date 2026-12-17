@@ -208,10 +208,15 @@ body[data-theme="vaporwave"] .panel h2 { font-style: italic; text-transform: upp
 .scopes button { flex: 1 1 0; min-width: 0; padding: 5px 8px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scopes button[aria-pressed="true"] { background: rgb(var(--tint) / .34); font-weight: 600; }
 .panel-note { color: var(--muted); font-size: 11.500px; padding: 8px 16px; }
-.groups { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 5px 10px; }
-.groups button { padding: 3px 9px; border-radius: 10px; font-size: 11px; background: rgb(var(--tint) / .14); }
-.groups button:hover { background: rgb(var(--tint) / .28); }
-.groups button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); font-weight: 600; }
+.folder-bar { display: flex; align-items: center; gap: 8px; padding: 0 5px 9px; font-weight: 600; }
+.back { display: flex; align-items: center; padding: 3px 9px 3px 4px; border-radius: 10px; font-size: 11.500px; font-weight: 500; color: var(--link-ink); background: rgb(var(--tint) / .14); }
+.back:hover { background: rgb(var(--tint) / .28); }
+.back svg { width: 15px; height: 15px; }
+.folder .tile-picture { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 2px; padding: 2px; }
+.folder .tile-picture:has(> svg) { display: grid; place-items: center; }
+.folder .cover { min-width: 0; min-height: 0; border-radius: 8px; overflow: hidden; }
+.folder .cover > :is(canvas, img) { display: block; position: static; width: 100%; height: 100%; object-fit: cover; }
+.folder .tile-name { font-weight: 600; }
 .panel .search { margin: 0 5px 9px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 5px; }
 .tile-wrap { position: relative; display: grid; min-width: 0; }

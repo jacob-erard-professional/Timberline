@@ -1,4 +1,4 @@
-// Fifty themes as data. `paletteCss` works out every interface color from a few, and keeps text readable on all of them. No DOM.
+// The extra themes, as data. `paletteCss` works out every interface color from a few, and keeps text readable on all of them. No DOM.
 
 export const GROUPS = ['Nature', 'Space', 'Cute', 'Cozy', 'Retro', 'Dark', 'Holidays'];
 
@@ -8,6 +8,7 @@ export const GROUPS = ['Nature', 'Space', 'Cute', 'Cozy', 'Retro', 'Dark', 'Holi
  * accent: selection and buttons. mine, theirs: message bubbles. bubble: their shape (see BUBBLES). round: corner shape.
  * font is for reading, display is for names and headings. tones color the floating effect.
  */
+/** `ink`, when given, is the interface's text color. */
 export const PALETTES = [
   // ---------- Nature ----------
   { id: 'sakura', busy: true, name: 'Cherry Blossom', group: 'Nature', light: true, sky: ['#f9d3e0', '#fde9ef', '#e9f0f7'], glows: [[0.8, 0.15, 0.4, '#fff6e8b0']],
@@ -149,6 +150,9 @@ export const PALETTES = [
   { id: 'witch', busy: true, name: "Witch's Brew", group: 'Dark', sky: ['#0f1410', '#1d2f1c', '#180f22'], glows: [[0.5, 1, 0.5, '#7dff3a60'], [0.2, 0.2, 0.4, '#8a3cc060']],
     art: [['crescent', 0.78, 0.22, 0.05, '#dfe8b8'], ['stars', 90, '#e8ffd080', 0.6], ['scatter', 'mushroom', 16, 0.014, 0.034, ['#6b3a9c', '#4f8a2c'], 6, 0.85, 1], ['bokeh', 30, ['#9dff5a22', '#b06bff20'], 4]],
     accent: '#9be04a', mine: ['#a8e85c', '#72bd2e'], theirs: '#33214a', bubble: 'soft', round: 'normal', font: 'lora', display: 'cinzel', effect: 'bubbles', tones: ['#b7ff7a'] },
+  { id: 'keepgreen', busy: true, name: 'Keep Green', group: 'Dark', sky: ['#07090b', '#0e1a16', '#0b0c0f'], glows: [], art: [['keep']],
+    accent: '#3fbf74', panel: '#111418', mine: ['#0f3826', '#0f3826'], theirs: '#1a1e25', bubble: 'plaque', round: 'sharp', font: 'sans', display: 'cinzel',
+    ink: '#d8cdb4', effect: 'fireflies', tones: ['#c8ffd9', '#3fbf74'] },
   { id: 'blackout', name: 'Blackout', group: 'Dark', sky: ['#000000', '#000000', '#000000'], glows: [], art: [], flat: true, panel: '#000000',
     accent: '#e8e8e8', mine: ['#f2f2f2', '#f2f2f2'], theirs: '#1c1c1e', bubble: 'soft', round: 'normal', font: 'sans', effect: 'none' },
   { id: 'dragon', name: "Dragon's Lair", group: 'Dark', sky: ['#14100c', '#2e1f12', '#100b07'], glows: [[0.5, 0.95, 0.5, '#ffb02e70'], [0.8, 0.3, 0.3, '#2e8a5a50']],
@@ -214,6 +218,7 @@ const BUBBLES = {
   comic: { corners: '14px', border: '2px', shadow: '3px 3px 0 #15120c', edge: () => '#15120c' },
   bevel: { corners: '0px', border: '2px', shadow: 'inset -1px -1px 0 #00000060, inset 1px 1px 0 #ffffff70', edge: () => '#4a4a4a' },
   chalk: { corners: '14px 10px 16px 9px', border: '1.5px', shadow: '0 0 0 transparent', edge: () => '#f6f2e4' },
+  plaque: { corners: '3px', border: '1px', shadow: '0 0 14px rgba(63, 191, 116, .18)', edge: () => '#3fbf74' },
   glow: { corners: '8px', border: '1.5px', shadow: '0 0 0 transparent', glow: '12px' },
 };
 
@@ -222,7 +227,7 @@ export function paletteTokens(p) {
   const light = !!(p.light || p.lightPanel), far = light ? '#ffffff' : '#000000';
   const panel = p.panel ?? p.lightPanel ?? mix(p.sky[1], far, light ? 0.62 : 0.4);
   const glass = p.lightPanel ?? mix(panel, light ? '#ffffff' : p.accent, light ? 0.5 : 0.08);
-  const ink = readable(mix(p.accent, light ? '#000000' : '#ffffff', light ? 0.72 : 0.88), [panel, glass], 9);
+  const ink = readable(p.ink ?? mix(p.accent, light ? '#000000' : '#ffffff', light ? 0.72 : 0.88), [panel, glass], 9);
   const muted = readable(mix(ink, panel, 0.28), [panel, glass], 5);
   const [panelRound, itemRound, fieldRound, avatarRound] = CORNERS[p.round];
   const bubble = BUBBLES[p.bubble];

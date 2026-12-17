@@ -35,8 +35,8 @@ test('every theme brings parts that exist, and everything else layers on top', (
   assert.equal(isLight(resolveLook([], { theme: 'cute', dim: 60 })), false);
 });
 
-test('the fifty extra themes are complete, unique and readable', () => {
-  assert.equal(PALETTES.length, 50);
+test('the extra themes are complete, unique and readable', () => {
+  assert.equal(PALETTES.length, 51);
   for (const list of [THEMES, BACKGROUNDS]) {
     assert.equal(new Set(list.map(item => item.id)).size, list.length, 'ids must be unique');
     for (const item of list) assert.ok(GROUPS.includes(item.group), item.id);

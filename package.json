@@ -1,7 +1,7 @@
 {
   "name": "timberline",
   "productName": "Timberline",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A snowy-night iMessage client for your own BlueBubbles server",
   "author": "Timberline",
   "private": true,

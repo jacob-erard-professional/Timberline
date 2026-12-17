@@ -378,4 +378,62 @@ export const ART = {
     for (let i = 0; i < 38; i++) { const a = roll(0, 6.28), from = roll(0.15, 0.5) * r * w, to = roll(0.7, 1) * r * w; ctx.globalAlpha = roll(0.4, 0.95); ctx.beginPath(); ctx.moveTo(x * w + Math.cos(a) * from, y * h + Math.sin(a) * from); ctx.lineTo(x * w + Math.cos(a) * to, y * h + Math.sin(a) * to); ctx.stroke(); dot(ctx, x * w + Math.cos(a) * to, y * h + Math.sin(a) * to, w / 700, color); }
     ctx.globalAlpha = 1;
   },
+  /** The road through snowy pines to a castle under the aurora. */
+  keep(ctx, w, h) {
+    const band = (y, tall, color) => { const g = ctx.createLinearGradient(0, (y - tall) * h, 0, (y + tall) * h); g.addColorStop(0, `${color.slice(0, 7)}00`); g.addColorStop(0.5, color); g.addColorStop(1, `${color.slice(0, 7)}00`); ctx.fillStyle = g; ctx.fillRect(0, (y - tall) * h, w, tall * 2 * h); };
+    band(0.16, 0.13, '#3f9a6a90');
+    band(0.12, 0.05, '#7fd8a060');
+    ART.stars(ctx, w, h, 120, '#ffffff90', 0.6, 13);
+    for (const [x, tall, wide] of [[0.43, 0.2, 0.07], [0.56, 0.26, 0.08]]) {
+      ctx.fillStyle = '#2a2f37';
+      poly(ctx, [[(x - wide) * w, 0.62 * h], [x * w, (0.62 - tall) * h], [(x + wide) * w, 0.62 * h]]);
+      ctx.fillStyle = '#c9ced6';
+      poly(ctx, [[(x - wide * 0.3) * w, (0.62 - tall * 0.7) * h], [x * w, (0.62 - tall) * h], [(x + wide * 0.3) * w, (0.62 - tall * 0.7) * h], [(x + wide * 0.1) * w, (0.62 - tall * 0.6) * h], [(x - wide * 0.05) * w, (0.62 - tall * 0.66) * h]]);
+    }
+    // the castle, with lit windows
+    const cx = 0.5 * w, base = 0.63 * h, u = w * 0.008;
+    ctx.fillStyle = '#1b2026';
+    ctx.fillRect(cx - u * 3, base - u * 9, u * 6, u * 9);
+    for (const dx of [-3.6, 3.6]) { ctx.fillRect(cx + dx * u - u * 1.1, base - u * 11, u * 2.2, u * 11); poly(ctx, [[cx + dx * u - u * 1.4, base - u * 11], [cx + dx * u, base - u * 14.5], [cx + dx * u + u * 1.4, base - u * 11]]); }
+    ctx.fillRect(cx - u * 1.2, base - u * 13, u * 2.4, u * 4); poly(ctx, [[cx - u * 1.5, base - u * 13], [cx, base - u * 17], [cx + u * 1.5, base - u * 13]]);
+    ctx.fillStyle = '#7dffaa';
+    for (const [dx, dy] of [[-1.5, 6], [0.8, 6], [-1.5, 3.5], [0.8, 3.5], [-0.35, 11.5], [-4, 8], [3.2, 8]]) ctx.fillRect(cx + dx * u, base - dy * u, u * 0.7, u * 1.2);
+    ctx.fillStyle = '#5a3a1e';
+    ctx.fillRect(cx - u * 0.9, base - u * 2.2, u * 1.8, u * 2.2);
+    // snow and the road
+    ctx.fillStyle = '#aeb4bd';
+    ctx.fillRect(0, base, w, h - base);
+    ctx.fillStyle = '#c9ced6';
+    poly(ctx, [[cx - u, base], [cx + u, base], [0.66 * w, h], [0.34 * w, h]]);
+    ctx.strokeStyle = '#8d939c';
+    ctx.lineWidth = w / 1400;
+    ctx.beginPath(); ctx.moveTo(cx - u, base); ctx.lineTo(0.34 * w, h); ctx.moveTo(cx + u, base); ctx.lineTo(0.66 * w, h); ctx.stroke();
+    // pines, far to near, on both sides of the road
+    const pine = (x, foot, tall) => {
+      const wide = tall * 0.42;
+      for (let tier = 0; tier < 4; tier++) {
+        const top = foot - tall + tier * tall * 0.2, bottom = top + tall * 0.42, half = wide * (0.45 + tier * 0.2);
+        const shape = [[x, top], [x + half, bottom], [x - half, bottom]];
+        ctx.fillStyle = '#0d0f12';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = tall * 0.02;
+        ctx.lineJoin = 'round';
+        ctx.beginPath(); for (const [px, py] of shape) ctx.lineTo(px, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = '#e8ecf0';
+        ctx.lineWidth = tall * 0.05;
+        ctx.beginPath(); ctx.moveTo(x - half, bottom - tall * 0.02); ctx.lineTo(x + half * 0.15, top + tall * 0.12); ctx.stroke();
+        ctx.strokeStyle = '#6e747d';
+        ctx.beginPath(); ctx.moveTo(x + half * 0.15, top + tall * 0.12); ctx.lineTo(x + half, bottom - tall * 0.02); ctx.stroke();
+        ctx.restore();
+      }
+    };
+    for (let depth = 0; depth < 7; depth++) {
+      const t = depth / 6, foot = (0.66 + t * 0.4) * h, tall = (0.12 + t * t * 0.75) * h, gap = (0.035 + t * 0.32) * w;
+      pine(cx - gap - tall * 0.25, foot, tall);
+      pine(cx + gap + tall * 0.25, foot, tall);
+    }
+    for (const [x, r] of [[0.1, 0.12], [0.9, 0.13]]) { ctx.fillStyle = '#d5dae1'; ctx.beginPath(); ctx.ellipse(x * w, h * 1.02, r * w, r * w * 0.35, 0, Math.PI, 0); ctx.fill(); }
+  },
 };
