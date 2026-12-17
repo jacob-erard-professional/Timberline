@@ -4,8 +4,8 @@ A snowy-night iMessage client for your own BlueBubbles server. Runs on Kubuntu (
 
 ## Install
 
-- **Kubuntu:** `sudo apt install ./timberline_0.3.1_amd64.deb`
-- **Windows:** run `Timberline Setup 0.3.1.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
+- **Kubuntu:** `sudo apt install ./timberline_0.4.0_amd64.deb`
+- **Windows:** run `Timberline Setup 0.4.0.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
 
 Then enter the server address and password shown in BlueBubbles Server on your Mac. Closing the window keeps the app
 in the tray so notifications still arrive. Quit from the tray icon.
@@ -17,8 +17,9 @@ BlueBubbles sends its password with every request. Over anything but your home n
 
 ## Looks
 
-The **gear** above the conversation list (or Ctrl+,) opens Settings. Pick a theme for the whole app: Timberline, Cute, Hacker,
-Vaporwave, Cozy Cabin, Deep Sea or Daylight. Each brings its own background, message style and floating effect, and you can swap any of them.
+The **gear** above the conversation list (or Ctrl+,) opens Settings. Pick one of 57 themes for the whole app, by group (Nature,
+Space, Cute, Cozy, Retro, Dark, Holidays) or by searching. Each brings its own background, message style and floating effect, and
+you can swap any of them.
 
 To give one person their own background, message style and effect, click their name at the top of the conversation and choose
 **Change Look…**. You can add your own photos in both places; they stay on this computer.
@@ -35,4 +36,5 @@ To give one person their own background, message style and effect, click their n
 
 `src/main` holds the window, saved login, and server connection. `src/renderer` is the interface. The page never sees the
 server password: attachments load through a private `bb://` address that the main process fills in.
-Themes, backgrounds, message styles and effects are listed in `looks.js`. Their colors, corners and fonts are in `themes.css`.
+Themes, backgrounds, message styles and effects are listed in `looks.js`. The first seven themes' colors are in `themes.css`.
+The other fifty are data in `palettes.js`, painted with the pieces in `art.js`; to add one, add an entry there.

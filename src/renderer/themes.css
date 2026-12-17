@@ -68,9 +68,18 @@
   --round-panel: 18px; --round-item: 12px; --round-field: 17px; --round-avatar: 50%;
 }
 
+/* The other fifty themes come from palettes.js. */
+:is(.who-name, .panel h2, .panel h3, .chat-top b, .pin-name, .mini-side) { font-family: var(--display, var(--font)); }
+
 /* Text that sits straight on the background depends on the background, not the theme. */
 body { --scene-ink: rgba(234, 241, 255, .88); --scene-veil: 5 8 16; --scene-error: #ff938b; --scene-shadow: 0 0 6px rgba(0, 8, 30, .9), 0 1px 2px rgba(0, 8, 30, .8); }
 body[data-backdrop="light"] { --scene-ink: #43304a; --scene-veil: 255 255 255; --scene-error: #b3202c; --scene-shadow: 0 0 6px rgba(255, 255, 255, .95), 0 0 2px rgba(255, 255, 255, .9); }
+
+body[data-busy] .pane:not([data-style="radio"]) :is(.separator, .sender, .status) { width: fit-content; padding: 1px 8px; border-radius: 9px; background: rgb(var(--scene-veil) / .62); text-shadow: none; }
+body[data-busy] .pane:not([data-style="radio"]) .separator { margin-inline: auto; }
+body[data-busy] .pane:not([data-style="radio"]) .quoted { background: rgb(var(--scene-veil) / .7); }
+body[data-busy] .pane:not([data-style="radio"]) .sender { margin-left: 4px; margin-bottom: 2px; }
+body[data-busy] .pane:not([data-style="radio"]) .status { margin-top: 3px; }
 
 /* Little touches */
 body[data-theme="cute"] .dot { width: 11px; height: 10px; margin-left: -2px; border-radius: 0; clip-path: path('M5.500 10C2 7.400 0 5.600 0 3.200 0 1.400 1.300 0 3 0c1 0 2 .6 2.500 1.500C6 .6 7 0 8 0c1.700 0 3 1.400 3 3.200C11 5.600 9 7.400 5.500 10z'); }
@@ -164,7 +173,15 @@ body[data-theme="vaporwave"] .panel h2 { font-style: italic; text-transform: upp
 [data-style="light"] .row.mine.green { --bubble: #1f8a3b; }
 [data-style="light"] .row.theirs { --bubble: #e6e8ee; --bubble-ink: #14161c; --link: #0a5fc8; --typing: #747b8c; }
 
-:is([data-style="candy"], [data-style="frost"], [data-style="campfire"], [data-style="postcard"], [data-style="neon"], [data-style="radio"]) .bubble.tail::after { display: none; }
+/* Match Theme: whatever the app theme says */
+[data-style="match"] { --accent: var(--select); --accent-ink: var(--select-ink); }
+[data-style="match"] .row.mine { --bubble: var(--mine, var(--select)); --bubble-ink: var(--mine-ink, var(--select-ink)); --edge: var(--mine-edge, transparent); }
+[data-style="match"] .row.mine.green { --bubble: #1f7a3b; --bubble-ink: #fff; }
+[data-style="match"] .row.theirs { --bubble: var(--theirs, var(--menu)); --bubble-ink: var(--theirs-ink, var(--ink)); --edge: var(--theirs-edge, transparent); --typing: var(--theirs-ink, var(--ink)); }
+[data-style="match"] .row { --link: var(--bubble-ink); }
+[data-style="match"] :is(.bubble, .file) { border-radius: var(--msg-round, 18px); border: var(--msg-border, 0px) solid var(--edge); box-shadow: var(--msg-shadow, 0 0 0 transparent), 0 0 var(--msg-glow, 0px) color-mix(in srgb, var(--edge) 45%, transparent); }
+
+:is([data-style="match"], [data-style="candy"], [data-style="frost"], [data-style="campfire"], [data-style="postcard"], [data-style="neon"], [data-style="radio"]) .bubble.tail::after { display: none; }
 
 /* previews */
 .sample { display: block; width: 100%; padding: 0 8px; pointer-events: none; }
@@ -191,6 +208,11 @@ body[data-theme="vaporwave"] .panel h2 { font-style: italic; text-transform: upp
 .scopes button { flex: 1 1 0; min-width: 0; padding: 5px 8px; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scopes button[aria-pressed="true"] { background: rgb(var(--tint) / .34); font-weight: 600; }
 .panel-note { color: var(--muted); font-size: 11.500px; padding: 8px 16px; }
+.groups { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 5px 10px; }
+.groups button { padding: 3px 9px; border-radius: 10px; font-size: 11px; background: rgb(var(--tint) / .14); }
+.groups button:hover { background: rgb(var(--tint) / .28); }
+.groups button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); font-weight: 600; }
+.panel .search { margin: 0 5px 9px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 5px; }
 .tile-wrap { position: relative; display: grid; min-width: 0; }
 .tile { display: grid; gap: 4px; min-width: 0; border-radius: 12px; }

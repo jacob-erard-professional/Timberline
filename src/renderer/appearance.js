@@ -1,6 +1,6 @@
 // The Settings panel. It sits over the conversation list, so the open conversation previews every change live.
 import { h, icon } from './dom.js';
-import { BACKGROUNDS, EFFECTS, STYLES, THEMES, PHOTO_DIM, customId, paintBackground, photoUrl } from './looks.js';
+import { BACKGROUNDS, EFFECTS, GROUPS, STYLES, THEMES, PHOTO_DIM, customId, paintBackground, photoUrl } from './looks.js';
 
 const MAX_SIDE = 2560;
 
@@ -18,9 +18,34 @@ async function preparePhoto(file) {
 
 function thumbnail(background) {
   if (background.photo) return h('img', { src: background.photo, alt: '' });
-  const canvas = h('canvas', { width: 160, height: 100 });
-  paintBackground(canvas.getContext('2d'), background, 160, 100);
+  const canvas = h('canvas', { width: 320, height: 200 });
+  canvas.background = background;
+  unpainted.observe(canvas);
   return canvas;
+}
+/** Paints each thumbnail the first time it is seen, so opening Settings doesn't paint over a hundred at once. */
+const unpainted = new IntersectionObserver(entries => {
+  for (const { isIntersecting, target } of entries) {
+    if (!isIntersecting) continue;
+    unpainted.unobserve(target);
+    paintBackground(target.getContext('2d'), target.background, target.width, target.height);
+  }
+});
+
+/** Buttons that narrow `tiles` to one group. `items` are the { id, name, group } behind the tiles; `start` is the chosen one. */
+function groupFilter(tiles, items, start, search) {
+  let group = items.find(item => item.id === start)?.group ?? 'All';
+  const buttons = ['All', ...GROUPS].map(name => h('button', { 'data-group': name, onclick: () => { group = name; if (search) search.value = ''; update(); } }, name));
+  const empty = h('p', { class: 'panel-note', hidden: true }, 'No themes match.');
+  function update() {
+    const words = search?.value.trim().toLowerCase() ?? '';
+    const shown = new Set(items.filter(item => (words ? `${item.name} ${item.group}`.toLowerCase().includes(words) : group === 'All' || item.group === group)).map(item => item.id));
+    for (const tile of tiles.querySelectorAll('.tile[data-id]')) if (items.some(item => item.id === tile.dataset.id)) tile.hidden = !shown.has(tile.dataset.id);
+    for (const button of buttons) button.setAttribute('aria-pressed', !words && button.dataset.group === group);
+    empty.hidden = shown.size > 0;
+  }
+  search?.addEventListener('input', update);
+  return { bar: h('div', { class: 'groups', role: 'group', 'aria-label': `${tiles.getAttribute('aria-label')} groups` }, buttons), empty, update };
 }
 
 const sample = (mine, text) => h('div', { class: `row first ${mine ? 'mine' : 'theirs'}`, 'data-from': mine ? 'You' : 'Them' },
@@ -36,7 +61,10 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
   const dim = h('input', { type: 'range', min: 0, max: 80, step: 5, 'aria-label': 'Darken background', oninput: () => { write(scope, { dim: Number(dim.value) }); syncReset(); } });
   const effect = h('select', { 'aria-label': 'Floating effect', onchange: () => { write(scope, { effect: effect.value }); syncReset(); } }, EFFECTS.map(e => h('option', { value: e.id }, e.name)));
   const themes = h('div', { class: 'tiles', role: 'group', 'aria-label': 'App theme' });
-  const themeSection = h('div', {}, h('h3', {}, 'App theme'), themes);
+  const themeSearch = h('input', { type: 'search', placeholder: `Search ${THEMES.length} themes`, 'aria-label': 'Search themes', spellcheck: false });
+  const themeFilter = groupFilter(themes, THEMES, read('everyone').theme, themeSearch);
+  const backgroundFilter = groupFilter(backgrounds, BACKGROUNDS, read(scope).background);
+  const themeSection = h('div', {}, h('h3', {}, 'App theme'), h('label', { class: 'search' }, icon('search'), themeSearch), themeFilter.bar, themes, themeFilter.empty);
   const resetButton = h('button', { class: 'reset', onclick: () => { reset(scope); sync(); } });
   const note = h('p', { class: 'panel-note' });
   const picker = h('input', {
@@ -61,8 +89,9 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
       ...photos().map((id, i) => h('div', { class: 'tile-wrap' },
         tile(`photo:${id}`, `Your photo ${i + 1}`, h('img', { src: photoUrl(id), alt: '' }), () => write(scope, { background: `photo:${id}`, dim: PHOTO_DIM })),
         h('button', { class: 'remove', 'aria-label': `Delete your photo ${i + 1}`, title: 'Delete', onclick: async () => { try { await removePhoto(id); } catch (error) { onError(error.message); } buildBackgrounds(); sync(); } }, icon('close')))),
-      ...BACKGROUNDS.map(b => tile(b.id, b.name, thumbnail(b), () => write(scope, { background: b.id, dim: 0 }))),
-      h('button', { class: 'tile add', onclick: () => picker.click() }, h('span', { class: 'tile-picture' }, icon('plus')), h('span', { class: 'tile-name' }, 'Add Photo')));
+      h('button', { class: 'tile add', onclick: () => picker.click() }, h('span', { class: 'tile-picture' }, icon('plus')), h('span', { class: 'tile-name' }, 'Add Photo')),
+      ...BACKGROUNDS.map(b => tile(b.id, b.name, thumbnail(b), () => write(scope, { background: b.id, dim: 0 }))));
+    backgroundFilter.update();
   }
 
   function syncReset() {
@@ -90,13 +119,14 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
     h('span', { class: 'sample', 'data-style': t.style }, h('span', { class: 'messages' }, sample(false, 'Hey'), sample(true, 'Hi')))), () => write(scope, { theme: t.id }))));
   styles.append(...STYLES.map(s => tile(s.id, s.name, h('span', { class: 'sample', 'data-style': s.id }, h('span', { class: 'messages' }, sample(false, 'You up?'), sample(true, 'Always'))), () => write(scope, { style: s.id }))));
   buildBackgrounds();
+  themeFilter.update();
   sync();
 
   return h('aside', { class: 'sidebar panel', 'aria-label': 'Settings' },
     h('div', { class: 'sidebar-top' }, top, h('button', { class: 'done', onclick: onClose }, 'Done')),
     h('h2', {}, 'Settings'), scopes, note,
     h('div', { class: 'scroll' }, themeSection,
-      h('h3', {}, 'Background'), backgrounds, picker,
+      h('h3', {}, 'Background'), backgroundFilter.bar, backgrounds, picker,
       h('label', { class: 'setting' }, 'Darken', dim),
       h('label', { class: 'setting' }, 'Floating effect', effect),
       h('h3', {}, 'Messages'), styles, resetButton,

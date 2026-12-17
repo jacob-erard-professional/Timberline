@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BACKGROUNDS, EFFECTS, STYLES, THEMES, isLight, lookKey, resolveLook, withoutPhoto } from '../src/renderer/looks.js';
+import { ART, SHAPES } from '../src/renderer/art.js';
+import { BACKGROUNDS, EFFECTS, GROUPS, STYLES, THEMES, isLight, lookKey, resolveLook, withoutPhoto } from '../src/renderer/looks.js';
+import { PALETTES, contrast, paletteTokens } from '../src/renderer/palettes.js';
 
 const ORIGINAL = { theme: 'timberline', background: 'night', style: 'imessage', effect: 'snow', dim: 0 };
 const id = '0b6e2f0e-1111-4222-8333-123456789abc';
@@ -31,4 +33,26 @@ test('every theme brings parts that exist, and everything else layers on top', (
   assert.equal(resolveLook([], { theme: 'cute' }, { theme: 'hacker' }).theme, 'cute', 'a person cannot change the app theme');
   assert.equal(isLight(resolveLook([], { theme: 'cute' })), true);
   assert.equal(isLight(resolveLook([], { theme: 'cute', dim: 60 })), false);
+});
+
+test('the fifty extra themes are complete, unique and readable', () => {
+  assert.equal(PALETTES.length, 50);
+  for (const list of [THEMES, BACKGROUNDS]) {
+    assert.equal(new Set(list.map(item => item.id)).size, list.length, 'ids must be unique');
+    for (const item of list) assert.ok(GROUPS.includes(item.group), item.id);
+  }
+  for (const palette of PALETTES) {
+    for (const [piece, shape] of palette.art) {
+      assert.ok(ART[piece], `${palette.id}: ${piece}`);
+      if (['scatter', 'row', 'shape'].includes(piece)) assert.ok(SHAPES[shape], `${palette.id}: ${shape}`);
+    }
+    const { panel, glass, tokens } = paletteTokens(palette);
+    for (const [name, value] of Object.entries(tokens)) assert.ok(value && !/undefined|NaN/.test(value), `${palette.id} ${name}: ${value}`);
+    const check = (ink, surfaces, least) => { for (const surface of surfaces) assert.ok(contrast(tokens[ink], surface) >= least, `${palette.id} ${ink} on ${surface}: ${contrast(tokens[ink], surface).toFixed(2)}`); };
+    check('--ink', [panel, glass], 7);
+    check('--muted', [panel, glass], 4.5);
+    check('--link-ink', [panel, glass], 4.5);
+    check('--select-ink', [palette.accent], 4.5);
+    if (!palette.glow) { check('--mine-ink', palette.mine, 4.5); check('--theirs-ink', [palette.theirs], 4.5); }
+  }
 });

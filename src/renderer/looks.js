@@ -1,25 +1,11 @@
 // What the app looks like: its theme, and each conversation's background, message style and falling effect.
 // No DOM, so it can be tested in Node.
 import { addressKey, isGroup } from './format.js';
+import { ART, dice, dot } from './art.js';
+import { PALETTES } from './palettes.js';
 
-/** The same numbers every time, so a painted background never changes between visits. */
-function dice(seed) {
-  let state = seed;
-  return (low, high) => { state = (state * 16807) % 2147483647; return low + (state / 2147483647) * (high - low); };
-}
-
-function dot(ctx, x, y, r, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, 7);
-  ctx.fill();
-}
-
-function clouds(ctx, w, h, color, spots) {
-  for (const [x, y, size] of spots) {
-    for (const [dx, dy, r] of [[-1.1, 0.15, 0.5], [-0.5, -0.2, 0.7], [0.25, -0.35, 0.85], [0.9, 0, 0.62], [1.45, 0.2, 0.42], [0.2, 0.25, 0.7]]) dot(ctx, x * w + dx * size * w, y * h + dy * size * w, r * size * w, color);
-  }
-}
+export { GROUPS } from './palettes.js';
+const { clouds, floorGrid } = ART;
 
 function candySky(ctx, w, h) {
   clouds(ctx, w, h, '#ffffffb0', [[0.16, 0.24, 0.06], [0.83, 0.16, 0.07], [0.55, 0.5, 0.045]]);
@@ -31,25 +17,6 @@ function candySky(ctx, w, h) {
     ctx.beginPath();
     for (let p = 0; p < 8; p++) { const a = p * Math.PI / 4, d = p % 2 ? r * 0.3 : r; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
     ctx.fill();
-  }
-}
-
-function circuit(ctx, w, h) {
-  const step = w / 40, roll = dice(11);
-  ctx.lineWidth = w / 1400;
-  ctx.strokeStyle = '#2bff7a12';
-  ctx.beginPath();
-  for (let x = 0; x <= w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
-  for (let y = 0; y <= h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
-  ctx.stroke();
-  for (let i = 0; i < 34; i++) {
-    let x = Math.round(roll(0, 40)) * step, y = Math.round(roll(0, 25)) * step;
-    ctx.strokeStyle = '#2bff7a3a';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let leg = 0; leg < 3; leg++) { const along = Math.round(roll(-5, 5)) * step; if (leg % 2) y += along; else x += along; ctx.lineTo(x, y); }
-    ctx.stroke();
-    dot(ctx, x, y, step * 0.11, '#5dff9a88');
   }
 }
 
@@ -66,44 +33,13 @@ function retroSun(ctx, w, h) {
   ctx.clip();
   dot(ctx, x, horizon - r * 0.62, r, sun);
   ctx.restore();
-  const floor = ctx.createLinearGradient(0, horizon, 0, h);
-  floor.addColorStop(0, '#3b0f63');
-  floor.addColorStop(1, '#12052b');
-  ctx.fillStyle = floor;
-  ctx.fillRect(0, horizon, w, h - horizon);
-  ctx.strokeStyle = '#ff5fd08c';
-  ctx.lineWidth = w / 900;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, horizon, w, h - horizon);
-  ctx.clip();
-  ctx.beginPath();
-  for (let i = -30; i <= 30; i++) { ctx.moveTo(x + i * w * 0.025, horizon); ctx.lineTo(x + i * w * 0.16, h); }
-  for (let i = 0; i < 12; i++) { const y = horizon + (h - horizon) * (i / 12) ** 2; ctx.moveTo(0, y); ctx.lineTo(w, y); }
-  ctx.stroke();
-  ctx.restore();
+  floorGrid(ctx, w, h, 0.64, '#3b0f63', '#12052b', '#ff5fd08c');
 }
 
 function stringLights(ctx, w, h) {
   const roll = dice(19);
   for (let i = 0; i < 26; i++) dot(ctx, roll(0, w), roll(h * 0.3, h), roll(0.008, 0.03) * w, `#ffb45f${i % 2 ? '12' : '1e'}`);
-  ctx.strokeStyle = '#1a0d07';
-  ctx.lineWidth = w / 700;
-  for (const [top, sag, count] of [[0.06, 0.13, 13], [0.17, 0.16, 11]]) {
-    const at = t => [t * w, (top + sag * 4 * t * (1 - t)) * h];
-    ctx.beginPath();
-    for (let t = 0; t <= 1.001; t += 0.02) ctx.lineTo(...at(t));
-    ctx.stroke();
-    for (let i = 0; i < count; i++) {
-      const [x, y] = at((i + 0.5) / count), glow = ctx.createRadialGradient(x, y + w * 0.006, 0, x, y, w * 0.035);
-      glow.addColorStop(0, '#ffd48ad0');
-      glow.addColorStop(0.2, '#ffb0505a');
-      glow.addColorStop(1, '#ffb05000');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - w * 0.04, y - w * 0.04, w * 0.08, w * 0.08);
-      dot(ctx, x, y + w * 0.006, w * 0.0042, '#fff0cf');
-    }
-  }
+  ART.lights(ctx, w, h, '#1a0d07', ['#ffc070']);
 }
 
 function seabed(ctx, w, h) {
@@ -137,19 +73,20 @@ function seabed(ctx, w, h) {
  * optional details. `light` backgrounds get dark text on top.
  */
 export const BACKGROUNDS = [
-  { id: 'night', name: 'Snowy Night', photo: 'backdrop.jpg', focus: { x: 0.12, y: 0.4 } },
-  { id: 'aurora', name: 'Aurora', sky: ['#040b1c', '#0a2233', '#07131f'], glows: [[0.25, 0.3, 0.5, '#1fae8a99'], [0.55, 0.2, 0.45, '#2fd39a66'], [0.85, 0.35, 0.5, '#6b46d680']] },
-  { id: 'alpenglow', name: 'Alpenglow', sky: ['#1b1a3d', '#5a2f5c', '#22162c'], glows: [[0.5, 0.62, 0.6, '#f2845c99'], [0.15, 0.5, 0.4, '#d9577a66'], [0.9, 0.2, 0.5, '#3b3f9a80']] },
-  { id: 'glacier', name: 'Glacier', sky: ['#0b2a40', '#14506b', '#071a29'], glows: [[0.7, 0.25, 0.5, '#7fd8ea66'], [0.2, 0.7, 0.5, '#1f7fa880']] },
-  { id: 'embers', name: 'Embers', sky: ['#120a0a', '#2a110c', '#170805'], glows: [[0.5, 1, 0.6, '#f0642aa0'], [0.2, 0.9, 0.35, '#ffb04766'], [0.85, 0.85, 0.35, '#a82a1c80']] },
-  { id: 'pines', name: 'Deep Pines', sky: ['#0a1a16', '#123026', '#060f0c'], glows: [[0.3, 0.2, 0.5, '#3f8f6a66'], [0.8, 0.75, 0.5, '#1c5a4680']] },
-  { id: 'midnight', name: 'Midnight', sky: ['#0b0e16', '#0d1220', '#07090f'], glows: [] },
-  { id: 'bubblegum', name: 'Bubblegum Sky', light: true, sky: ['#ffc4de', '#ffdcec', '#e9dcff'], glows: [[0.8, 0.2, 0.5, '#d9c9ff90'], [0.15, 0.75, 0.5, '#ffe9b870']], detail: candySky },
-  { id: 'mainframe', name: 'Mainframe', sky: ['#010502', '#03100a', '#010402'], glows: [[0.7, 0.3, 0.5, '#0b5a2c70']], detail: circuit },
-  { id: 'sunset', name: 'Retro Sunset', sky: ['#1a0838', '#5c1a78', '#d4468f'], glows: [], detail: retroSun },
-  { id: 'cabin', name: 'String Lights', sky: ['#20110b', '#3a2116', '#1d0f09'], glows: [[0.5, 0.1, 0.7, '#a85f2650']], detail: stringLights },
-  { id: 'reef', name: 'Deep Sea', sky: ['#127c9c', '#07476a', '#032338'], glows: [[0.45, 0, 0.5, '#6fe6f070']], detail: seabed },
-  { id: 'daylight', name: 'Daylight', light: true, sky: ['#b9d8f7', '#dcebfa', '#f4f8fc'], glows: [[0.85, 0.1, 0.4, '#fff6dca0']], detail: (ctx, w, h) => clouds(ctx, w, h, '#ffffffc8', [[0.2, 0.2, 0.06], [0.7, 0.34, 0.08], [0.4, 0.72, 0.07]]) },
+  { id: 'night', name: 'Snowy Night', group: 'Nature', photo: 'backdrop.jpg', focus: { x: 0.12, y: 0.4 } },
+  { id: 'aurora', name: 'Aurora', group: 'Nature', sky: ['#040b1c', '#0a2233', '#07131f'], glows: [[0.25, 0.3, 0.5, '#1fae8a99'], [0.55, 0.2, 0.45, '#2fd39a66'], [0.85, 0.35, 0.5, '#6b46d680']] },
+  { id: 'alpenglow', name: 'Alpenglow', group: 'Nature', sky: ['#1b1a3d', '#5a2f5c', '#22162c'], glows: [[0.5, 0.62, 0.6, '#f2845c99'], [0.15, 0.5, 0.4, '#d9577a66'], [0.9, 0.2, 0.5, '#3b3f9a80']] },
+  { id: 'glacier', name: 'Glacier', group: 'Nature', sky: ['#0b2a40', '#14506b', '#071a29'], glows: [[0.7, 0.25, 0.5, '#7fd8ea66'], [0.2, 0.7, 0.5, '#1f7fa880']] },
+  { id: 'embers', name: 'Embers', group: 'Dark', sky: ['#120a0a', '#2a110c', '#170805'], glows: [[0.5, 1, 0.6, '#f0642aa0'], [0.2, 0.9, 0.35, '#ffb04766'], [0.85, 0.85, 0.35, '#a82a1c80']] },
+  { id: 'pines', name: 'Deep Pines', group: 'Nature', sky: ['#0a1a16', '#123026', '#060f0c'], glows: [[0.3, 0.2, 0.5, '#3f8f6a66'], [0.8, 0.75, 0.5, '#1c5a4680']] },
+  { id: 'midnight', name: 'Midnight', group: 'Dark', sky: ['#0b0e16', '#0d1220', '#07090f'], glows: [] },
+  { id: 'bubblegum', name: 'Bubblegum Sky', group: 'Cute', light: true, sky: ['#ffc4de', '#ffdcec', '#e9dcff'], glows: [[0.8, 0.2, 0.5, '#d9c9ff90'], [0.15, 0.75, 0.5, '#ffe9b870']], detail: candySky },
+  { id: 'mainframe', name: 'Mainframe', group: 'Retro', sky: ['#010502', '#03100a', '#010402'], glows: [[0.7, 0.3, 0.5, '#0b5a2c70']], detail: ART.circuit },
+  { id: 'sunset', name: 'Retro Sunset', group: 'Retro', sky: ['#1a0838', '#5c1a78', '#d4468f'], glows: [], detail: retroSun },
+  { id: 'cabin', name: 'String Lights', group: 'Cozy', sky: ['#20110b', '#3a2116', '#1d0f09'], glows: [[0.5, 0.1, 0.7, '#a85f2650']], detail: stringLights },
+  { id: 'reef', name: 'Deep Sea', group: 'Nature', sky: ['#127c9c', '#07476a', '#032338'], glows: [[0.45, 0, 0.5, '#6fe6f070']], detail: seabed },
+  { id: 'daylight', name: 'Daylight', group: 'Nature', light: true, sky: ['#b9d8f7', '#dcebfa', '#f4f8fc'], glows: [[0.85, 0.1, 0.4, '#fff6dca0']], detail: (ctx, w, h) => clouds(ctx, w, h, '#ffffffc8', [[0.2, 0.2, 0.06], [0.7, 0.34, 0.08], [0.4, 0.72, 0.07]]) },
+  ...PALETTES,
 ];
 
 export const STYLES = [
@@ -162,22 +99,25 @@ export const STYLES = [
   { id: 'radio', name: 'Trail Radio' },
   { id: 'candy', name: 'Candy' },
   { id: 'light', name: 'iMessage Light' },
+  { id: 'match', name: 'Match Theme' },
 ];
 
 export const EFFECTS = [
   { id: 'none', name: 'Nothing' }, { id: 'snow', name: 'Snow' }, { id: 'hearts', name: 'Hearts' }, { id: 'code', name: 'Code' },
-  { id: 'fireflies', name: 'Fireflies' }, { id: 'bubbles', name: 'Bubbles' },
+  { id: 'fireflies', name: 'Fireflies' }, { id: 'bubbles', name: 'Bubbles' }, { id: 'petals', name: 'Petals' }, { id: 'leaves', name: 'Leaves' },
+  { id: 'rain', name: 'Rain' }, { id: 'embers', name: 'Embers' }, { id: 'sparkles', name: 'Sparkles' }, { id: 'confetti', name: 'Confetti' },
 ];
 
 /** A theme restyles the whole app, and brings a matching background, message style and falling effect. */
 export const THEMES = [
-  { id: 'timberline', name: 'Timberline', background: 'night', style: 'imessage', effect: 'snow' },
-  { id: 'cute', name: 'Cute', background: 'bubblegum', style: 'candy', effect: 'hearts' },
-  { id: 'hacker', name: 'Hacker', background: 'mainframe', style: 'radio', effect: 'code' },
-  { id: 'vaporwave', name: 'Vaporwave', background: 'sunset', style: 'neon', effect: 'none' },
-  { id: 'cozy', name: 'Cozy Cabin', background: 'cabin', style: 'campfire', effect: 'fireflies' },
-  { id: 'sea', name: 'Deep Sea', background: 'reef', style: 'frost', effect: 'bubbles' },
-  { id: 'daylight', name: 'Daylight', background: 'daylight', style: 'light', effect: 'none' },
+  { id: 'timberline', name: 'Timberline', group: 'Nature', background: 'night', style: 'imessage', effect: 'snow' },
+  { id: 'cute', name: 'Cute', group: 'Cute', background: 'bubblegum', style: 'candy', effect: 'hearts' },
+  { id: 'hacker', name: 'Hacker', group: 'Retro', background: 'mainframe', style: 'radio', effect: 'code' },
+  { id: 'vaporwave', name: 'Vaporwave', group: 'Retro', background: 'sunset', style: 'neon', effect: 'none' },
+  { id: 'cozy', name: 'Cozy Cabin', group: 'Cozy', background: 'cabin', style: 'campfire', effect: 'fireflies' },
+  { id: 'sea', name: 'Deep Sea', group: 'Nature', background: 'reef', style: 'frost', effect: 'bubbles' },
+  { id: 'daylight', name: 'Daylight', group: 'Nature', background: 'daylight', style: 'light', effect: 'none' },
+  ...PALETTES.map(({ id, name, group, effect, tones }) => ({ id, name, group, background: id, style: 'match', effect, tones })),
 ];
 export const PHOTO_DIM = 30; // your own photos start a little darkened so text stays readable
 
@@ -201,8 +141,14 @@ export function resolveLook(photos, everyone, person) {
   return look;
 }
 
+/** The theme's own colors for its floating effect. Another effect picked on top keeps that effect's usual colors. */
+export const effectTones = look => { const theme = THEMES.find(t => t.id === look.theme); return theme.effect === look.effect ? theme.tones : undefined; };
+
 /** Whether text straight on the background should be dark. */
 export const isLight = look => look.dim < 40 && !!BACKGROUNDS.find(b => b.id === look.background)?.light;
+
+/** Whether small text straight on the background needs a backing. Your own photos could show anything, so they always do. */
+export const isBusy = look => look.dim < 60 && (!!customId(look.background) || !!BACKGROUNDS.find(b => b.id === look.background)?.busy);
 
 /** Forgets a deleted photo everywhere it was used. */
 export function withoutPhoto(looks, id) {
@@ -211,7 +157,7 @@ export function withoutPhoto(looks, id) {
   return { everyone: strip(looks.everyone), people: Object.fromEntries(people) };
 }
 
-export function paintBackground(ctx, { sky, glows, detail }, width, height) {
+export function paintBackground(ctx, { sky, glows, detail, art = [], dim }, width, height) {
   const base = ctx.createLinearGradient(0, 0, 0, height);
   sky.forEach((color, i) => base.addColorStop(i / (sky.length - 1), color));
   ctx.fillStyle = base;
@@ -225,4 +171,6 @@ export function paintBackground(ctx, { sky, glows, detail }, width, height) {
     ctx.fillRect(0, 0, width, height);
   }
   detail?.(ctx, width, height);
+  for (const [piece, ...options] of art) ART[piece](ctx, width, height, ...options);
+  if (dim) { ctx.fillStyle = `rgba(0, 0, 0, ${dim})`; ctx.fillRect(0, 0, width, height); }
 }

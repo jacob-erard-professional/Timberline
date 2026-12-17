@@ -1,4 +1,5 @@
 // The backdrop: a photo or painted sky, with something optionally drifting in front. The night photo's own brightest stars also twinkle.
+import { drawShape } from './art.js';
 import { BACKGROUNDS, customId, paintBackground, photoUrl } from './looks.js';
 
 const SKY = 0.46; // the part of the night photo, from the top, that is open sky
@@ -36,6 +37,7 @@ async function loadBackground(id) {
     const image = new OffscreenCanvas(1600, 1000);
     const ctx = image.getContext('2d');
     paintBackground(ctx, background, 1600, 1000);
+    if (background.flat) return { image, width: 1600, height: 1000, focus: centered, stars: [] };
     const pixels = ctx.getImageData(0, 0, 1600, 1000); // fine grain hides the bands in dark gradients
     for (let i = 0; i < pixels.data.length; i += 4) { const grain = random(-3, 3); for (let c = 0; c < 3; c++) pixels.data[i + c] += grain; }
     ctx.putImageData(pixels, 0, 0);
@@ -50,7 +52,23 @@ async function loadBackground(id) {
 
 const GLYPHS = [...'01<>/{}[]=+*#$%&;:アイウエオカキクケコサシスセソ'];
 
-/** What can drift past. `up` rises, `size` is the radius range, and `draw` paints one at 0,0 with `f.near` from 0 (far) to 1 (near). */
+const pick = (tones, f) => tones[Math.floor(f.tone * tones.length)];
+const tumble = shape => (ctx, f, now, tones) => {
+  ctx.globalAlpha = 0.45 + f.near * 0.45;
+  ctx.scale(1, 0.55 + 0.45 * Math.sin(now * 1.3 + f.phase));
+  drawShape(ctx, shape, 0, 0, f.r, now * (f.tone - 0.5) * 1.6 + f.phase, pick(tones, f));
+};
+const glowing = (ctx, r, [core, edge]) => {
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  glow.addColorStop(0, core);
+  glow.addColorStop(0.2, `${edge}a0`);
+  glow.addColorStop(1, `${edge}00`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+};
+
+/** What can drift past. `up` rises, `size` is the radius range, and `draw` paints one at 0,0 with
+ * `f.near` from 0 (far) to 1 (near). `tones` are the usual colors, which a theme can replace. */
 const DRIFT = {
   snow: { count: 1, size: [0.5, 2.2], speed: [12, 46], draw(ctx, f) {
     ctx.globalAlpha = 0.16 + f.near * 0.4;
@@ -59,36 +77,25 @@ const DRIFT = {
     ctx.arc(0, 0, f.r, 0, 7);
     ctx.fill();
   } },
-  hearts: { count: 0.3, size: [4, 11], speed: [10, 30], draw(ctx, f, now) {
+  hearts: { count: 0.3, size: [4, 11], speed: [10, 30], tones: ['#ffffff', '#ff86b6'], draw(ctx, f, now, tones) {
     ctx.globalAlpha = 0.4 + f.near * 0.4;
-    ctx.fillStyle = f.tone > 0.5 ? '#ff86b6' : '#fff';
-    ctx.rotate(Math.sin(now + f.phase) * 0.35);
-    ctx.beginPath();
-    ctx.moveTo(0, f.r);
-    ctx.bezierCurveTo(-f.r * 1.7, -f.r * 0.2, -f.r * 0.8, -f.r * 1.3, 0, -f.r * 0.45);
-    ctx.bezierCurveTo(f.r * 0.8, -f.r * 1.3, f.r * 1.7, -f.r * 0.2, 0, f.r);
-    ctx.fill();
+    drawShape(ctx, 'heart', 0, 0, f.r, Math.sin(now + f.phase) * 0.35, pick(tones, f));
   } },
-  code: { count: 0.3, size: [10, 15], speed: [40, 120], tail: 14, draw(ctx, f, now) {
+  code: { count: 0.3, size: [10, 15], speed: [40, 120], tail: 14, tones: ['#2bff7a', '#d6ffe2'], draw(ctx, f, now, tones) {
     ctx.font = `${f.r}px 'JetBrains Mono', monospace`;
     for (let i = 0; i < 14; i++) {
       ctx.globalAlpha = (0.2 + f.near * 0.35) * (1 - i / 14);
-      ctx.fillStyle = i ? '#2bff7a' : '#d6ffe2';
+      ctx.fillStyle = i ? tones[0] : tones[1];
       ctx.fillText(GLYPHS[Math.floor(f.tone * 997 + i * 7 + now * (i ? 0.6 : 8)) % GLYPHS.length], 0, -i * f.r * 1.15);
     }
   } },
-  fireflies: { count: 0.28, size: [1.2, 2.6], speed: [3, 10], up: true, draw(ctx, f, now) {
-    const r = f.r * 5, glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    glow.addColorStop(0, '#ffe9a8');
-    glow.addColorStop(0.2, '#ffc45ca0');
-    glow.addColorStop(1, '#ffb04000');
+  fireflies: { count: 0.28, size: [1.2, 2.6], speed: [3, 10], up: true, tones: ['#ffe9a8', '#ffb850'], draw(ctx, f, now, tones) {
     ctx.globalAlpha = Math.max(0, Math.sin(now * (0.5 + f.tone) + f.phase)) * 0.9;
-    ctx.fillStyle = glow;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
+    glowing(ctx, f.r * 5, tones);
   } },
-  bubbles: { count: 0.4, size: [2, 9], speed: [14, 44], up: true, draw(ctx, f) {
+  bubbles: { count: 0.4, size: [2, 9], speed: [14, 44], up: true, tones: ['#d8fbff'], draw(ctx, f, now, tones) {
     ctx.globalAlpha = 0.25 + f.near * 0.35;
-    ctx.strokeStyle = '#d8fbff';
+    ctx.strokeStyle = tones[0];
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(0, 0, f.r, 0, 7);
@@ -97,9 +104,31 @@ const DRIFT = {
     ctx.arc(0, 0, f.r * 0.65, 3.6, 4.6);
     ctx.stroke();
   } },
+  petals: { count: 0.4, size: [3.5, 8], speed: [14, 38], tones: ['#ffb3cb', '#ffffff'], draw: tumble('petal') },
+  leaves: { count: 0.28, size: [5, 12], speed: [16, 42], tones: ['#e8842c', '#c9441c', '#f2bd4b'], draw: tumble('leaf') },
+  rain: { count: 1, size: [5, 16], speed: [420, 900], straight: true, tones: ['#c3d2ff'], draw(ctx, f, now, tones) {
+    ctx.globalAlpha = 0.14 + f.near * 0.26;
+    ctx.fillStyle = pick(tones, f);
+    ctx.fillRect(0, -f.r * 1.5, 1 + f.near * 0.6, f.r * 2.5);
+  } },
+  embers: { count: 0.5, size: [0.8, 2.2], speed: [18, 60], up: true, tones: ['#ffd08a', '#ff5a1f'], draw(ctx, f, now, tones) {
+    ctx.globalAlpha = 0.45 + Math.sin(now * 5 * (0.5 + f.tone) + f.phase) * 0.35;
+    glowing(ctx, f.r * 4, tones);
+  } },
+  sparkles: { count: 0.4, size: [2.5, 7], speed: [2, 8], tones: ['#ffffff'], draw(ctx, f, now, tones) {
+    ctx.globalAlpha = Math.max(0, Math.sin(now * (0.7 + f.tone) + f.phase)) * 0.9;
+    drawShape(ctx, 'spark', 0, 0, f.r, 0, pick(tones, f));
+  } },
+  confetti: { count: 0.5, size: [2.5, 5], speed: [26, 70], tones: ['#ffd36e', '#ff7fd8', '#6ff2e8'], draw(ctx, f, now, tones) {
+    ctx.globalAlpha = 0.5 + f.near * 0.4;
+    ctx.rotate(now * (f.tone - 0.5) * 3 + f.phase);
+    ctx.scale(1, Math.sin(now * 2.4 + f.phase));
+    ctx.fillStyle = pick(tones, f);
+    ctx.fillRect(-f.r, -f.r * 0.5, f.r * 2, f.r);
+  } },
 };
 
-/** setSidebar(shown) keeps the picture framed beside the sidebar. show({ background, dim, effect }) changes the scene. */
+/** setSidebar(shown) keeps the picture framed beside the sidebar. show({ background, dim, effect, tones }) changes the scene. */
 export function startScene(still, live) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const loaded = new Map();
@@ -149,7 +178,7 @@ export function startScene(still, live) {
     const between = ([low, high], t) => low + (high - low) * t;
     flakes = Array.from({ length: count }, () => {
       const near = Math.random() ** 2.5;
-      return { x: random(0, width), y: random(0, height), near, r: between(drift.size, near), fall: between(drift.speed, near) * (drift.up ? -1 : 1), sway: drift.tail ? 0 : random(4, 14), phase: random(0, 7), tone: Math.random() };
+      return { x: random(0, width), y: random(0, height), near, r: between(drift.size, near), fall: between(drift.speed, near) * (drift.up ? -1 : 1), sway: drift.tail || drift.straight ? 0 : random(4, 14), phase: random(0, 7), tone: Math.random() };
     });
     draw(0);
   }
@@ -181,7 +210,7 @@ export function startScene(still, live) {
       if (f.x > width + 14) f.x = -14;
       ctx.save();
       ctx.translate(f.x, f.y);
-      drift.draw(ctx, f, now);
+      drift.draw(ctx, f, now, look.tones ?? drift.tones);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -213,11 +242,14 @@ export function startScene(still, live) {
   async function show(next) {
     const { background } = next;
     wanted = background;
-    if (!loaded.has(background)) loaded.set(background, loadBackground(background));
+    const picture = loaded.get(background) ?? loadBackground(background);
+    loaded.delete(background);
+    loaded.set(background, picture); // the most recent few stay ready, since each one takes several megabytes
+    if (loaded.size > 8) loaded.delete(loaded.keys().next().value);
     let scene;
-    try { scene = await loaded.get(background); } catch { loaded.delete(background); if (background !== 'night') await show({ ...next, background: 'night' }); return; }
+    try { scene = await picture; } catch { loaded.delete(background); if (background !== 'night') await show({ ...next, background: 'night' }); return; }
     if (wanted !== background) return; // another conversation was opened while this loaded
-    if (scene === current && next.dim === look.dim && next.effect === look.effect) return;
+    if (scene === current && next.dim === look.dim && next.effect === look.effect && next.tones === look.tones) return;
     if (current && scene !== current) crossfade();
     current = scene;
     look = next;

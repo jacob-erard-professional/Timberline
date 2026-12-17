@@ -34,6 +34,7 @@ try {
   const page = await app.firstWindow();
   page.on('console', m => m.type() === 'error' && problems.push(m.text()));
   page.on('pageerror', e => problems.push(e.message));
+  page.on('crash', () => console.log('RENDERER CRASHED'));
   page.setDefaultTimeout(10_000);
   const shot = name => page.screenshot({ path: path.join(out, `${name}.png`) });
   const bubble = text => page.locator('.bubble', { hasText: text });
@@ -151,7 +152,9 @@ try {
   const panel = page.locator('.panel');
   const openLook = async () => { await page.locator('.who').click(); await page.getByRole('menuitem', { name: 'Change Look…' }).click(); await panel.waitFor(); };
   await page.locator('.transcript').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const showAll = which => panel.getByRole('group', { name: `${which} groups` }).getByRole('button', { name: 'All' }).click();
   await openLook();
+  await showAll('Background');
   for (const [name, background] of [['Frost', 'Glacier'], ['Northern Lights', 'Aurora'], ['Campfire', 'Embers'], ['Postcard', 'Alpenglow'], ['Neon', 'Midnight'], ['Trail Radio', 'Deep Pines']]) {
     await panel.getByRole('group', { name: 'Background' }).getByTitle(background, { exact: true }).click();
     await panel.getByRole('group', { name: 'Message style' }).getByTitle(name, { exact: true }).click();
@@ -175,6 +178,7 @@ try {
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'timberline');
   const themes = panel.getByRole('group', { name: 'App theme' });
   for (const name of ['Cute', 'Hacker', 'Vaporwave', 'Cozy Cabin', 'Deep Sea', 'Daylight']) {
+    await showAll('App theme');
     await themes.getByTitle(name, { exact: true }).click();
     await page.waitForTimeout(700);
     await shot(`theme-${name.toLowerCase().replace(' ', '-')}-panel`);
@@ -195,6 +199,32 @@ try {
     await page.getByRole('button', { name: 'Settings' }).click();
   }
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'daylight');
+
+  // Narrowing the list, then a look at every theme.
+  const tiles = () => themes.locator('.tile:visible').count();
+  await panel.getByRole('button', { name: 'Space' }).first().click();
+  assert.equal(await tiles(), 6);
+  await panel.getByLabel('Search themes').fill('dragon');
+  assert.equal(await tiles(), 1);
+  await panel.getByLabel('Search themes').fill('');
+  await showAll('App theme');
+  assert.equal(await tiles(), 57);
+  await panel.getByRole('button', { name: 'Done' }).click();
+  await page.locator('.pin').click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await showAll('App theme');
+  fs.mkdirSync(path.join(out, 'all'), { recursive: true });
+  for (const id of await themes.locator('.tile').evaluateAll(all => all.map(tile => tile.dataset.id))) {
+    await themes.locator(`[data-id="${id}"]`).click();
+    await page.waitForTimeout(550);
+    assert.equal(await page.locator('body').getAttribute('data-theme'), id);
+    await page.screenshot({ path: path.join(out, 'all', `${id}.png`) });
+  }
+  await panel.getByRole('button', { name: 'Done' }).click();
+  await page.locator('.chat', { hasText: 'Maya' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await showAll('App theme');
+
   await themes.getByTitle('Timberline', { exact: true }).click();
   assert.equal(await style(), 'imessage', 'Whole app previews the shared look');
   await panel.getByRole('group', { name: 'Message style' }).getByTitle('Campfire').click();

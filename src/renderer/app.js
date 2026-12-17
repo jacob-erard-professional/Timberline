@@ -1,7 +1,8 @@
 import { h, icon, reconcile } from './dom.js';
 import * as f from './format.js';
 import { startScene } from './scene.js';
-import { isLight, lookKey, resolveLook, withoutPhoto } from './looks.js';
+import { effectTones, isBusy, isLight, lookKey, resolveLook, withoutPhoto } from './looks.js';
+import { PALETTES, paletteCss } from './palettes.js';
 import { appearancePanel } from './appearance.js';
 
 const api = window.api;
@@ -10,6 +11,10 @@ const MAX_FILE = 100 * 1024 * 1024;
 
 const stored = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const store = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+const palettes = new CSSStyleSheet();
+palettes.replaceSync(paletteCss(PALETTES));
+document.adoptedStyleSheets = [palettes];
 
 const S = {
   info: null, contacts: new Map(), chats: new Map(),
@@ -59,8 +64,9 @@ function applyLook() {
   const look = lookFor(S.customizing ?? 'person');
   document.body.dataset.theme = look.theme;
   document.body.dataset.backdrop = isLight(look) ? 'light' : 'dark';
+  document.body.toggleAttribute('data-busy', isBusy(look));
   if (ui.pane) ui.pane.dataset.style = look.style;
-  scene.show(look);
+  scene.show({ ...look, tones: effectTones(look) });
   keepPinned(); // message styles differ in height
 }
 

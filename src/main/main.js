@@ -11,7 +11,10 @@ import { ServerClient } from './client.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rendererDir = path.join(here, '../renderer');
 const iconPath = path.join(here, '../../build/icon.png');
-const FONTS = { inter: 'opsz', nunito: 'wght', 'jetbrains-mono': 'wght', lora: 'wght' };
+const FONTS = {
+  inter: 'opsz', nunito: 'wght', 'jetbrains-mono': 'wght', lora: 'wght', 'space-grotesk': 'wght', fredoka: 'wght', orbitron: 'wght',
+  'pixelify-sans': 'wght', caveat: 'wght', cinzel: 'wght', 'playfair-display': 'wght',
+};
 const fontPath = name => path.join(path.dirname(createRequire(import.meta.url).resolve(`@fontsource-variable/${name}/package.json`)),
   `files/${name}-latin-${FONTS[name]}-normal.woff2`);
 
