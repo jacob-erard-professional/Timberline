@@ -1,0 +1,147 @@
+// Drives the real app against the mock server and saves screenshots. Usage: npm run smoke -- <output folder>
+// Set TIMBERLINE_BIN to test an installed copy instead of the source.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import electron from 'electron';
+import { _electron } from 'playwright-core';
+import { startMock } from './mock-server.js';
+
+const out = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'timberline-shots-'));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'timberline-profile-'));
+const mock = await startMock({ port: 0 });
+const launch = () => _electron.launch({ executablePath: process.env.TIMBERLINE_BIN ?? electron, args: [...(process.env.TIMBERLINE_BIN ? [] : ['.']), '--use-mock-keychain'], env: { ...process.env, TIMBERLINE_PROFILE: profile } });
+let app = await launch();
+const problems = [];
+try {
+  const page = await app.firstWindow();
+  page.on('console', m => m.type() === 'error' && problems.push(m.text()));
+  page.on('pageerror', e => problems.push(e.message));
+  page.setDefaultTimeout(10_000);
+  const shot = name => page.screenshot({ path: path.join(out, `${name}.png`) });
+  const bubble = text => page.locator('.bubble', { hasText: text });
+
+  await page.locator('.card').waitFor();
+  await shot('1-login');
+  await page.getByLabel('Server address').fill(`127.0.0.1:${mock.port}`);
+  await page.getByLabel('Server password').fill('wrong');
+  await page.getByRole('button', { name: 'Connect' }).click();
+  await page.getByText('Wrong server password.').waitFor();
+  await page.getByLabel('Server password').fill('demo');
+  await page.getByRole('button', { name: 'Connect' }).click();
+
+  await bubble('see you friday').waitFor();
+  await page.locator('img.media').waitFor();
+  await page.waitForTimeout(600);
+  await shot('2-conversation');
+  assert.equal(await page.locator('.badges').count(), 2, 'reactions');
+
+  const input = page.getByLabel('Message', { exact: true });
+  await input.fill('grabbing gas then heading up');
+  await input.press('Enter');
+  await page.locator('.messages .typing').waitFor();
+  await shot('3-typing');
+  await bubble('sounds good to me').waitFor();
+  assert.equal(await bubble('grabbing gas then heading up').count(), 1, 'sent message must not be duplicated');
+
+  await input.fill('fail please');
+  await input.press('Enter');
+  await page.getByText('Not Delivered').waitFor();
+  await page.getByRole('button', { name: 'Not delivered' }).click();
+  await page.getByRole('menuitem', { name: 'Try Again' }).waitFor();
+  await page.keyboard.press('Escape');
+
+  const act = async (text, name) => { await bubble(text).last().click({ button: 'right' }); await page.getByRole('menuitem', { name, exact: true }).click(); };
+  await act('grabbing gas then heading up', 'Edit');
+  await input.fill('grabbing snacks then heading up');
+  await input.press('Enter');
+  await bubble('grabbing snacks then heading up').waitFor();
+  await page.getByText('Edited', { exact: true }).waitFor();
+  // Stubbed, so running this never touches the real clipboard.
+  await app.evaluate(({ clipboard }) => { clipboard.writeText = text => { globalThis.copied = text; }; });
+  await act('sounds good to me', 'Copy');
+  await page.waitForTimeout(200);
+  assert.equal(await app.evaluate(() => globalThis.copied), 'sounds good to me');
+  await act('sounds good to me', 'Reply');
+  await input.fill('oops wrong chat');
+  await input.press('Enter');
+  await page.locator('.row', { hasText: 'oops wrong chat' }).locator('.quoted').waitFor();
+  assert.ok(mock.log.some(r => r.route === 'POST message/text' && r.body.selectedMessageGuid), 'reply target');
+  await page.locator('.row.pending').waitFor({ state: 'detached' });
+  await act('oops wrong chat', 'Undo Send');
+  await page.getByText('You unsent a message').first().waitFor();
+  await page.waitForTimeout(3500); // let the mock's second auto-reply land
+
+  const before = await page.locator('.row').count();
+  await page.locator('.transcript').evaluate(el => { el.scrollTop = 0; });
+  await page.waitForFunction(n => document.querySelectorAll('.row').length > n, before);
+  await bubble(/^Earlier message 1$/).waitFor();
+
+  await page.locator('.transcript').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await bubble('sounds good to me').last().click({ button: 'right' });
+  await page.locator('.menu').waitFor();
+  await shot('4-menu');
+  await page.getByRole('button', { name: 'Love', exact: true }).click();
+  await page.locator('.row', { hasText: 'sounds good to me' }).last().locator('.badge.mine').waitFor();
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('snow') });
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.locator('.file', { hasText: 'notes.txt' }).waitFor();
+  assert.equal(await page.locator('.file').count(), 1, 'sent file must not be duplicated');
+
+  await page.locator('.chat', { hasText: 'Ski Crew' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin' }).click();
+  await page.locator('.pin').click();
+  await bubble('who has the extra goggles').waitFor();
+  await page.waitForTimeout(300);
+  await shot('5-group');
+
+  mock.incoming([...mock.chats.keys()][2], 'snow day??');
+  await page.locator('.chat', { hasText: 'snow day??' }).locator('.dot:not(.off)').waitFor();
+  await page.locator('.chat', { hasText: '555-0188' }).click();
+  await page.locator('.row.green', { hasText: 'Thanks!' }).waitFor();
+  await shot('6-sms');
+
+  await page.getByRole('button', { name: 'New message' }).click();
+  await page.getByLabel('To', { exact: true }).fill('pri');
+  await page.locator('.suggestions button').first().waitFor();
+  await shot('7-new');
+  await page.locator('.suggestions button').first().click();
+  await input.fill('wanna come skiing?');
+  await input.press('Enter');
+  await page.locator('.row.mine', { hasText: 'wanna come skiing?' }).waitFor();
+
+  // Messages that arrive while disconnected must show up after reconnecting.
+  await page.locator('.chat', { hasText: 'Maya' }).click();
+  mock.io.disconnectSockets(true);
+  mock.silently([...mock.chats.keys()][0], 'sent while you were offline');
+  await bubble('sent while you were offline').waitFor({ timeout: 20_000 });
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 520));
+  await page.waitForTimeout(900);
+  await shot('8-small');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no sideways scroll');
+  const unexpected = problems.filter(p => !/404|Failed to load resource/.test(p));
+  assert.deepEqual(unexpected, []);
+
+  // The saved login must survive a restart, encrypted. Machines without a keyring don't save one.
+  const saved = path.join(profile, 'server.json');
+  if (fs.existsSync(saved)) {
+    assert.ok(!fs.readFileSync(saved, 'utf8').includes('demo'), 'password must be encrypted on disk');
+    const closed = app.waitForEvent('close');
+    await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+    await closed;
+    app = await launch();
+    await (await app.firstWindow()).locator('.chat', { hasText: 'Maya' }).waitFor({ timeout: 15_000 });
+  } else {
+    console.log('No keyring here, so the saved login was not tested.');
+  }
+  console.log(`Smoke test passed. Screenshots: ${out}`);
+} finally {
+  const closed = app.waitForEvent('close');
+  await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+  await closed;
+  await mock.close();
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}

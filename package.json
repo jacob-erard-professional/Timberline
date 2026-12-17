@@ -1,0 +1,64 @@
+{
+  "name": "timberline",
+  "productName": "Timberline",
+  "version": "0.1.0",
+  "description": "A snowy-night iMessage client for your own BlueBubbles server",
+  "author": "Timberline",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "mock": "node dev/mock-server.js",
+    "test": "node --test dev/*.test.js",
+    "smoke": "node dev/smoke.js",
+    "icon": "electron dev/make-icon.cjs",
+    "dist:win": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "build": {
+    "appId": "app.timberline.desktop",
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "executableName": "timberline",
+      "maintainer": "Timberline <timberline@localhost.invalid>",
+      "synopsis": "iMessage client for your own BlueBubbles server",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "timberline"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.0",
+    "socket.io": "^4.8.4"
+  },
+  "desktopName": "timberline.desktop",
+  "homepage": "https://timberline.invalid"
+}
