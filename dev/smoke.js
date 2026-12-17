@@ -145,7 +145,7 @@ try {
     await page.keyboard.press('Escape');
   }
 
-  // Looks: a person's own look must not leak into other conversations, and "Everyone" must not override it.
+  // Looks: a person's own look must not leak into other conversations, and the whole-app look must not override it.
   const pane = page.locator('.pane');
   const style = () => pane.getAttribute('data-style');
   const panel = page.locator('.panel');
@@ -171,7 +171,7 @@ try {
     return [0.35, 0.95].map(x => [...ctx.getImageData(still.width * x, still.height * 0.5, 1, 1).data]);
   });
   assert.ok(left[0] > left[2] + 60 && right[2] > right[0] + 60, `your own photo must be on screen, got ${left} and ${right}`);
-  await panel.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await panel.getByRole('button', { name: 'Whole app', exact: true }).click();
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'timberline');
   const themes = panel.getByRole('group', { name: 'App theme' });
   for (const name of ['Cute', 'Hacker', 'Vaporwave', 'Cozy Cabin', 'Deep Sea', 'Daylight']) {
@@ -192,11 +192,11 @@ try {
     }
     await page.locator('.chat', { hasText: 'Maya' }).click();
     assert.equal(await style(), 'postcard', 'a new theme must not replace a person\'s own look');
-    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.getByRole('button', { name: 'Settings' }).click();
   }
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'daylight');
   await themes.getByTitle('Timberline', { exact: true }).click();
-  assert.equal(await style(), 'imessage', 'Everyone previews the shared look');
+  assert.equal(await style(), 'imessage', 'Whole app previews the shared look');
   await panel.getByRole('group', { name: 'Message style' }).getByTitle('Campfire').click();
   await page.waitForTimeout(400);
   await shot('look-everyone');

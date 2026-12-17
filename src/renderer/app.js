@@ -99,7 +99,7 @@ function customize(scope) {
       store('looks', S.looks);
       applyLook();
     },
-    onError: toast, onClose: closeCustomize,
+    onError: toast, onClose: closeCustomize, onDisconnect: signOut,
   });
   ui.shell.classList.add('customizing');
   ui.shell.append(ui.panel);
@@ -816,12 +816,11 @@ function renderShell() {
   ui.pane = h('main', { class: 'pane' });
   ui.shell = h('div', { class: 'shell' },
     h('aside', { class: 'sidebar' },
-      h('div', { class: 'sidebar-top' }, trafficLights(), h('button', { class: 'round', 'aria-label': 'New message', title: 'New message', onclick: compose }, icon('compose'))),
+      h('div', { class: 'sidebar-top' }, trafficLights(), h('div', { class: 'sidebar-buttons' },
+        h('button', { class: 'round', 'aria-label': 'Settings', title: 'Settings', onclick: () => customize('everyone') }, icon('settings')),
+        h('button', { class: 'round', 'aria-label': 'New message', title: 'New message', onclick: compose }, icon('compose')))),
       h('label', { class: 'search' }, icon('search'), ui.search),
-      ui.banner, h('div', { class: 'scroll' }, ui.pins, ui.list, ui.listNote),
-      h('div', { class: 'sidebar-foot' },
-        h('button', { onclick: () => customize('everyone') }, 'Appearance'),
-        h('button', { onclick: signOut }, 'Disconnect from server'))),
+      ui.banner, h('div', { class: 'scroll' }, ui.pins, ui.list, ui.listNote)),
     ui.pane);
   root.replaceChildren(ui.shell);
   scene.setSidebar(true);
@@ -891,6 +890,7 @@ function renderLogin({ url = '', error = '' } = {}) {
 addEventListener('keydown', event => {
   if (event.key === 'Escape') { if (document.querySelector('.menu-layer')) closeMenu(); else closeCustomize(); }
   if (!(event.ctrlKey || event.metaKey) || !S.info) return;
+  if (event.key === ',') { event.preventDefault(); customize('everyone'); }
   if (event.key === 'n') { event.preventDefault(); compose(); }
   if (event.key === 'f') { event.preventDefault(); ui.search.select(); }
 });

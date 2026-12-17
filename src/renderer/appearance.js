@@ -1,4 +1,4 @@
-// The Appearance panel. It sits over the conversation list, so the open conversation previews every change live.
+// The Settings panel. It sits over the conversation list, so the open conversation previews every change live.
 import { h, icon } from './dom.js';
 import { BACKGROUNDS, EFFECTS, STYLES, THEMES, PHOTO_DIM, customId, paintBackground, photoUrl } from './looks.js';
 
@@ -30,7 +30,7 @@ const sample = (mine, text) => h('div', { class: `row first ${mine ? 'mine' : 't
  * `person` is the open conversation's name, or null. `read(scope)` gives the look being edited, `write(scope, change)` saves
  * part of it, and `reset(scope)` clears it. Scopes are 'person' and 'everyone'.
  */
-export function appearancePanel({ top, person, scope, photos, read, write, reset, isCustomized, onScope, addPhoto, removePhoto, onError, onClose }) {
+export function appearancePanel({ top, person, scope, photos, read, write, reset, isCustomized, onScope, addPhoto, removePhoto, onError, onClose, onDisconnect }) {
   const backgrounds = h('div', { class: 'tiles', role: 'group', 'aria-label': 'Background' });
   const styles = h('div', { class: 'tiles', role: 'group', 'aria-label': 'Message style' });
   const dim = h('input', { type: 'range', min: 0, max: 80, step: 5, 'aria-label': 'Darken background', oninput: () => { write(scope, { dim: Number(dim.value) }); syncReset(); } });
@@ -67,7 +67,7 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
 
   function syncReset() {
     resetButton.hidden = !isCustomized(scope);
-    resetButton.textContent = scope === 'person' ? 'Use the Everyone look' : `Reset to the ${THEMES.find(t => t.id === read(scope).theme).name} look`;
+    resetButton.textContent = scope === 'person' ? 'Use the whole-app look' : `Reset to the ${THEMES.find(t => t.id === read(scope).theme).name} look`;
   }
 
   function sync() {
@@ -84,7 +84,7 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
   }
 
   const choice = (value, label) => h('button', { 'data-scope': value, title: label, onclick: () => { scope = value; onScope(value); sync(); } }, label);
-  const scopes = h('div', { class: 'scopes', role: 'group', 'aria-label': 'Who this look is for' }, person && choice('person', person), choice('everyone', 'Everyone'));
+  const scopes = h('div', { class: 'scopes', role: 'group', 'aria-label': 'Who this look is for' }, choice('everyone', 'Whole app'), person && choice('person', `Just ${person}`));
   themes.append(...THEMES.map(t => tile(t.id, t.name, h('span', { class: 'mini', 'data-theme': t.id },
     thumbnail(BACKGROUNDS.find(b => b.id === t.background)), h('span', { class: 'mini-side' }, 'Aa', h('i'), h('i'), h('i')),
     h('span', { class: 'sample', 'data-style': t.style }, h('span', { class: 'messages' }, sample(false, 'Hey'), sample(true, 'Hi')))), () => write(scope, { theme: t.id }))));
@@ -92,12 +92,13 @@ export function appearancePanel({ top, person, scope, photos, read, write, reset
   buildBackgrounds();
   sync();
 
-  return h('aside', { class: 'sidebar panel', 'aria-label': 'Appearance' },
+  return h('aside', { class: 'sidebar panel', 'aria-label': 'Settings' },
     h('div', { class: 'sidebar-top' }, top, h('button', { class: 'done', onclick: onClose }, 'Done')),
-    h('h2', {}, 'Appearance'), scopes, note,
+    h('h2', {}, 'Settings'), scopes, note,
     h('div', { class: 'scroll' }, themeSection,
       h('h3', {}, 'Background'), backgrounds, picker,
       h('label', { class: 'setting' }, 'Darken', dim),
       h('label', { class: 'setting' }, 'Floating effect', effect),
-      h('h3', {}, 'Messages'), styles, resetButton));
+      h('h3', {}, 'Messages'), styles, resetButton,
+      h('button', { class: 'disconnect', onclick: onDisconnect }, 'Disconnect from server')));
 }
