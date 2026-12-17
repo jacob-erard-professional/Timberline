@@ -4,7 +4,8 @@ export const GROUPS = ['Nature', 'Space', 'Cute', 'Cozy', 'Retro', 'Dark', 'Holi
 
 /**
  * sky, glows, art: the background (see art.js). light: dark text on a pale background.
- * busy: art that small text needs a backing over. flat: no film grain.
+ * photo, focus, twinkle: a real photo instead of painted art, what to keep in view, and how much of it, from the top, has
+ * stars that twinkle. busy: art that small text needs a backing over. flat: no film grain.
  * accent: selection and buttons. mine, theirs: message bubbles. bubble: their shape (see BUBBLES). round: corner shape.
  * font is for reading, display is for names and headings. tones color the floating effect.
  */
@@ -42,25 +43,19 @@ export const PALETTES = [
     art: [['orb', 0.5, 0.5, 0.045, '#ffb03a', '#ff5a1f'], ['ridge', 0.5, 0.24, '#24100f', 13, 1], ['ridge', 0.8, 0.08, '#12070a', 6, 0.8], ['waves', 0.95, 0.008, '#ff5a1f', 4], ['waves', 0.97, 0.008, '#ffb03a', 5, 2]],
     accent: '#ff6a2b', mine: ['#ff8a3c', '#ee4f1e'], theirs: '#3a1a1a', bubble: 'sharp', round: 'sharp', font: 'sans', effect: 'embers' },
 
-  // ---------- Space ----------
-  { id: 'galaxy', name: 'Galaxy', group: 'Space', sky: ['#0a0820', '#1c1145', '#080616'], glows: [[0.35, 0.35, 0.4, '#b04be070'], [0.6, 0.55, 0.4, '#3f6bff70'], [0.48, 0.45, 0.15, '#ffd9f090']],
-    art: [['stars', 340, '#ffffffc0'], ['scatter', 'spark', 18, 0.003, 0.009, ['#ffffff', '#ffd6fa', '#c5d8ff'], 8]],
-    accent: '#a56bff', mine: ['#8a55f0', '#5b45d8'], theirs: '#2a2058', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'sparkles', tones: ['#ffffff', '#d9c2ff'] },
-  { id: 'moonbase', busy: true, name: 'Moon Base', group: 'Space', sky: ['#05070c', '#0b0f18', '#151a24'], glows: [],
-    art: [['stars', 220, '#ffffffb8', 0.75], ['planet', 0.76, 0.28, 0.07, '#8fd0ff', '#123c86'], ['clouds', '#ffffff50', [[0.75, 0.26, 0.016], [0.77, 0.33, 0.012]]], ['ridge', 0.76, 0.06, '#5b616d', 5, 0.3], ['ridge', 0.84, 0.03, '#7b828f', 9], ['craters', 0.86, 22, '#646b78', 6]],
-    accent: '#9fc4ee', mine: ['#e4e9f2', '#bcc6d6'], theirs: '#2a303c', bubble: 'sharp', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'none' },
-  { id: 'mars', name: 'Mars', group: 'Space', sky: ['#2a0f10', '#7a3020', '#c46a3c'], glows: [[0.25, 0.4, 0.3, '#ffd0a060']],
-    art: [['stars', 70, '#ffffff90', 0.3], ['orb', 0.25, 0.28, 0.018, '#ffe9d2', '#ffd0a0'], ['orb', 0.36, 0.2, 0.008, '#e9c2a5'], ['ridge', 0.62, 0.14, '#8f3d25', 4, 0.7], ['ridge', 0.78, 0.06, '#6c2a1a', 8, 0.2], ['craters', 0.84, 18, '#54200f', 9]],
-    accent: '#ff8355', mine: ['#ff9a6a', '#e8673c'], theirs: '#4f2019', bubble: 'sharp', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'embers', tones: ['#ffb48a', '#e0845a'] },
-  { id: 'saturn', busy: true, name: 'Saturn', group: 'Space', sky: ['#0d0b1c', '#241c3c', '#0f0c1e'], glows: [[0.66, 0.4, 0.4, '#e8b86a50']],
-    art: [['stars', 240, '#ffffffb0'], ['planet', 0.66, 0.4, 0.11, '#ffe2a8', '#9a6230', '#e9c88ac0'], ['orb', 0.2, 0.22, 0.014, '#cfd6ea'], ['orb', 0.87, 0.78, 0.022, '#8b7fb5']],
-    accent: '#e9b765', mine: ['#f3cd86', '#dda24c'], theirs: '#322a4e', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'sparkles', tones: ['#ffe9c2'] },
-  { id: 'supernova', busy: true, name: 'Supernova', group: 'Space', sky: ['#12041c', '#2d0a3a', '#0b0312'], glows: [[0.55, 0.42, 0.55, '#ff3d8b80'], [0.55, 0.42, 0.3, '#ff9a3da0'], [0.55, 0.42, 0.1, '#ffffff']],
-    art: [['rays', 0.55, 0.42, 22, '#ffd9b00c'], ['stars', 260, '#ffffffc0'], ['scatter', 'spark', 14, 0.004, 0.012, ['#ffffff', '#ffd0a8'], 4]],
-    accent: '#ff5f9e', mine: ['#ff8a6b', '#f04a92'], theirs: '#3c1548', bubble: 'soft', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'embers', tones: ['#ffd0a8', '#ff6fb0'] },
-  { id: 'area51', name: 'Area 51', group: 'Space', sky: ['#04140f', '#0a2f25', '#05100c'], glows: [[0.7, 0.25, 0.3, '#5dffb050']],
-    art: [['stars', 170, '#e4fff2a0', 0.7], ['floorGrid', 0.8, '#0a2a20', '#04120d', '#4dffa520'], ['rays', 0.7, 0.2, 40, '#5dffb007'], ['shape', 'saucer', 0.7, 0.2, 0.06, '#9db5ad', -0.1], ['shape', 'saucer', 0.3, 0.12, 0.022, '#6f877f', 0.15], ['row', 'cactus', 6, 0.97, 0.02, 0.05, '#03100b', 5]],
-    accent: '#4de89a', mine: ['#62f0a8', '#2fcf86'], theirs: '#12372b', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'fireflies', tones: ['#c6ffe2', '#4de89a'] },
+  // ---------- Space: real photos, credited in the README ----------
+  { id: 'galaxy', busy: true, name: 'Sombrero Galaxy', group: 'Space', photo: 'space/sombrero.jpg', focus: { x: 0.5, y: 0.5 }, twinkle: 1, sky: ['#050507', '#16131a', '#050507'],
+    accent: '#d9ad6c', mine: ['#e6c48e', '#cc9a55'], theirs: '#272430', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'sparkles', tones: ['#ffffff', '#ffe6bd'] },
+  { id: 'moonbase', busy: true, name: 'Moon Base', group: 'Space', photo: 'space/earthset.jpg', focus: { x: 0.5, y: 0.45 }, sky: ['#000000', '#141518', '#2f3033'],
+    accent: '#8fbbe8', mine: ['#e4e9f2', '#bcc6d6'], theirs: '#2a2d33', bubble: 'sharp', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'none' },
+  { id: 'mars', busy: true, name: 'Mars Sunset', group: 'Space', photo: 'space/mars-sunset.jpg', focus: { x: 0.5, y: 0.6 }, sky: ['#5a636e', '#3b4149', '#1b1c1f'],
+    accent: '#e98a5c', mine: ['#f0a275', '#d9714a'], theirs: '#363c46', bubble: 'sharp', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'none' },
+  { id: 'saturn', busy: true, name: 'Saturn', group: 'Space', photo: 'space/saturn.jpg', focus: { x: 0.5, y: 0.5 }, sky: ['#000000', '#10140b', '#000000'],
+    accent: '#d6c27a', mine: ['#e2d595', '#c4ae5c'], theirs: '#262a1e', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'sparkles', tones: ['#fff6d6'] },
+  { id: 'supernova', busy: true, name: 'Crab Nebula', group: 'Space', photo: 'space/crab.jpg', focus: { x: 0.5, y: 0.5 }, twinkle: 1, sky: ['#050608', '#141a20', '#050608'],
+    accent: '#f29560', mine: ['#f6ad7a', '#e27e4c'], theirs: '#1f2b36', bubble: 'soft', round: 'normal', font: 'grotesk', display: 'orbitron', effect: 'embers', tones: ['#ffd0a8', '#8fd6ff'] },
+  { id: 'milkyway', busy: true, name: 'Milky Way', group: 'Space', photo: 'space/milky-way.jpg', focus: { x: 0.05, y: 0.5 }, twinkle: 1, sky: ['#05080d', '#0c1d18', '#0a2a1c'],
+    accent: '#6fdca0', mine: ['#7fe6ae', '#4cc488'], theirs: '#16302a', bubble: 'soft', round: 'soft', font: 'grotesk', effect: 'sparkles', tones: ['#ffffff', '#c8ffe0'] },
 
   // ---------- Cute ----------
   { id: 'strawberry', busy: true, name: 'Strawberry Milk', group: 'Cute', light: true, sky: ['#ffd9dd', '#ffeef0', '#fff8f3'], glows: [],

@@ -42,7 +42,8 @@ test('the extra themes are complete, unique and readable', () => {
     for (const item of list) assert.ok(GROUPS.includes(item.group), item.id);
   }
   for (const palette of PALETTES) {
-    for (const [piece, shape] of palette.art) {
+    assert.ok(!!palette.photo !== !!palette.art, `${palette.id} needs a photo or art`);
+    for (const [piece, shape] of palette.art ?? []) {
       assert.ok(ART[piece], `${palette.id}: ${piece}`);
       if (['scatter', 'row', 'shape'].includes(piece)) assert.ok(SHAPES[shape], `${palette.id}: ${shape}`);
     }

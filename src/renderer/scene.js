@@ -2,12 +2,11 @@
 import { drawShape } from './art.js';
 import { BACKGROUNDS, customId, paintBackground, photoUrl } from './looks.js';
 
-const SKY = 0.46; // the part of the night photo, from the top, that is open sky
 const random = (low, high) => low + Math.random() * (high - low);
 
-/** Finds isolated bright points in the photo's sky, as fractions of the photo's size. */
-function findStars(photo) {
-  const width = photo.naturalWidth, height = Math.round(photo.naturalHeight * SKY);
+/** Finds isolated bright points in the top `sky` of a photo, as fractions of the photo's size. */
+function findStars(photo, sky) {
+  const width = photo.naturalWidth, height = Math.round(photo.naturalHeight * sky);
   const canvas = new OffscreenCanvas(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(photo, 0, 0);
@@ -47,7 +46,7 @@ async function loadBackground(id) {
   image.src = background.photo;
   await image.decode();
   // Focus is what to keep when the window crops the photo.
-  return { image, width: image.naturalWidth, height: image.naturalHeight, focus: background.focus, stars: id === 'night' ? findStars(image) : [] };
+  return { image, width: image.naturalWidth, height: image.naturalHeight, focus: background.focus, stars: background.twinkle ? findStars(image, background.twinkle) : [] };
 }
 
 const GLYPHS = [...'01<>/{}[]=+*#$%&;:アイウエオカキクケコサシスセソ'];

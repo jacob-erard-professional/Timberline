@@ -73,7 +73,7 @@ function seabed(ctx, w, h) {
  * optional details. `light` backgrounds get dark text on top.
  */
 export const BACKGROUNDS = [
-  { id: 'night', name: 'Snowy Night', group: 'Nature', photo: 'backdrop.jpg', focus: { x: 0.12, y: 0.4 } },
+  { id: 'night', name: 'Snowy Night', group: 'Nature', photo: 'backdrop.jpg', focus: { x: 0.12, y: 0.4 }, twinkle: 0.46 },
   { id: 'aurora', name: 'Aurora', group: 'Nature', sky: ['#040b1c', '#0a2233', '#07131f'], glows: [[0.25, 0.3, 0.5, '#1fae8a99'], [0.55, 0.2, 0.45, '#2fd39a66'], [0.85, 0.35, 0.5, '#6b46d680']] },
   { id: 'alpenglow', name: 'Alpenglow', group: 'Nature', sky: ['#1b1a3d', '#5a2f5c', '#22162c'], glows: [[0.5, 0.62, 0.6, '#f2845c99'], [0.15, 0.5, 0.4, '#d9577a66'], [0.9, 0.2, 0.5, '#3b3f9a80']] },
   { id: 'glacier', name: 'Glacier', group: 'Nature', sky: ['#0b2a40', '#14506b', '#071a29'], glows: [[0.7, 0.25, 0.5, '#7fd8ea66'], [0.2, 0.7, 0.5, '#1f7fa880']] },

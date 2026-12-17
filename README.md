@@ -4,8 +4,8 @@ A snowy-night iMessage client for your own BlueBubbles server. Runs on Kubuntu (
 
 ## Install
 
-- **Kubuntu:** `sudo apt install ./timberline_0.4.1_amd64.deb`
-- **Windows:** run `Timberline Setup 0.4.1.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
+- **Kubuntu:** `sudo apt install ./timberline_0.5.0_amd64.deb`
+- **Windows:** run `Timberline Setup 0.5.0.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
 
 Then enter the server address and password shown in BlueBubbles Server on your Mac. Closing the window keeps the app
 in the tray so notifications still arrive. Quit from the tray icon.
@@ -23,6 +23,19 @@ you can swap any of them.
 
 To give one person their own background, message style and effect, click their name at the top of the conversation and choose
 **Change Look…**. You can add your own photos in both places; they stay on this computer.
+
+### Space photos
+
+The Space themes use real photos from NASA's image library:
+
+| Theme | Photo | Credit |
+|---|---|---|
+| Sombrero Galaxy | Messier 104, Hubble (PIA15226) | NASA/STScI/AURA |
+| Moon Base | Earthset from Artemis II's lunar flyby (art002e021278) | NASA |
+| Mars Sunset | Sunset in Gale Crater, Curiosity (PIA19400) | NASA/JPL-Caltech/MSSS/Texas A&M Univ. |
+| Saturn | Backlit Saturn, Cassini (PIA14934) | NASA/JPL-Caltech/Space Science Institute |
+| Crab Nebula | Hubble mosaic of the Crab Nebula | NASA, ESA, J. Hester and A. Loll (Arizona State University) |
+| Milky Way | The Milky Way over the aurora, from the ISS (iss072e574663) | NASA/Don Pettit |
 
 ## Develop
 
