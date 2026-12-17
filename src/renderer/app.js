@@ -431,11 +431,20 @@ async function refreshChat(guid) {
   if (guid === S.active) renderHeader();
 }
 
+/** The Private API can come and go while we're connected, for example when Messages restarts on the Mac. */
+async function refreshInfo() {
+  const before = S.info;
+  if (!before || !S.online) return;
+  const info = await api.info().catch(() => null); // the status events already report an unreachable server
+  if (info && S.info === before) S.info = info;
+}
+
 let wasOffline = false;
 async function onStatus(status) {
   S.online = status === 'connected';
   if (ui.banner) ui.banner.hidden = S.online;
   if (!S.online) { wasOffline = true; return; }
+  refreshInfo();
   if (!wasOffline) return;
   wasOffline = false;
   // Anything could have happened while we were away, so refetch rather than trusting what's cached.
@@ -809,7 +818,8 @@ addEventListener('keydown', event => {
   if (event.key === 'n') { event.preventDefault(); compose(); }
   if (event.key === 'f') { event.preventDefault(); ui.search.select(); }
 });
-addEventListener('focus', () => { if (S.active) markSeen(S.active); });
+addEventListener('focus', () => { refreshInfo(); if (S.active) markSeen(S.active); });
+setInterval(refreshInfo, 30_000);
 addEventListener('dragover', event => event.preventDefault());
 addEventListener('drop', event => { event.preventDefault(); if (ui.input && event.dataTransfer.files.length) addFiles(event.dataTransfer.files); });
 addEventListener('resize', () => renderComposer());

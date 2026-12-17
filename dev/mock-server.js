@@ -143,6 +143,7 @@ export async function startMock({ port = 4321, password = 'demo', privateApi = t
       const message = add(chat, chat.participants[0].address, text, 0, { dateCreated: Date.now(), dateRead: null });
       io.emit('new-message', withChat(message, chat));
     },
+    setPrivateApi(on) { privateApi = on; },
     silently: (chatGuid, text) => add(chats.get(chatGuid), maya, text, 0, { dateCreated: Date.now(), dateRead: null }),
     close: () => new Promise(resolve => io.close(resolve)),
   };

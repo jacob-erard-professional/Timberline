@@ -149,6 +149,7 @@ const handlers = {
     clearImageCache();
     fs.rmSync(credentialsPath(), { force: true });
   },
+  info: () => requireClient().info(),
   chats: () => requireClient().chats(),
   chat: guid => requireClient().chat(guid),
   contacts: () => requireClient().contacts(),

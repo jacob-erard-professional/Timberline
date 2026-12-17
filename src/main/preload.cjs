@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const methods = [
-  'resume', 'login', 'logout', 'chats', 'chat', 'contacts', 'messages', 'sendText', 'sendAttachment', 'createChat',
+  'resume', 'login', 'logout', 'info', 'chats', 'chat', 'contacts', 'messages', 'sendText', 'sendAttachment', 'createChat',
   'react', 'edit', 'unsend', 'markRead', 'typing', 'saveAttachment', 'openExternal', 'copy', 'notify', 'window',
 ];
 const api = { platform: process.platform };

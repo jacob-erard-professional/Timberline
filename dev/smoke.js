@@ -118,6 +118,17 @@ try {
   mock.silently([...mock.chats.keys()][0], 'sent while you were offline');
   await bubble('sent while you were offline').waitFor({ timeout: 20_000 });
 
+  // Turning the Private API on or off must be noticed without signing in again.
+  for (const [on, count] of [[false, 0], [true, 1]]) {
+    mock.setPrivateApi(on);
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(500);
+    await bubble('sent while you were offline').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy', exact: true }).waitFor();
+    assert.equal(await page.getByRole('menuitem', { name: 'Reply', exact: true }).count(), count, `Reply shown with Private API ${on ? 'on' : 'off'}`);
+    await page.keyboard.press('Escape');
+  }
+
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 520));
   await page.waitForTimeout(900);
   await shot('8-small');
