@@ -147,6 +147,18 @@ function trafficLights() {
   return h('div', { class: 'lights' }, light('close', 'Close'), light('minimize', 'Minimize'), light('zoom', 'Zoom'));
 }
 
+let shown = []; // conversations in the order the sidebar shows them
+
+/** Opens the conversation `step` places above (-1) or below (1) the open one in the sidebar. */
+function stepChat(step) {
+  if (!shown.length) return;
+  const at = shown.indexOf(S.active);
+  const next = shown[at < 0 ? (step > 0 ? 0 : shown.length - 1) : Math.min(Math.max(at + step, 0), shown.length - 1)];
+  if (next === S.active) return;
+  openChat(next);
+  document.querySelector('.sidebar .selected')?.scrollIntoView({ block: 'nearest' });
+}
+
 function renderSidebar() {
   const query = S.search.trim().toLowerCase();
   const digits = query.replace(/\D/g, '');
@@ -160,6 +172,7 @@ function renderSidebar() {
   const pinned = query ? [] : S.pins.map(guid => S.chats.get(guid)).filter(chat => chat?.lastMessage);
   const rest = query ? chats : chats.filter(chat => !S.pins.includes(chat.guid));
   const contactsSig = S.contacts.size;
+  shown = [...pinned, ...rest].map(chat => chat.guid);
 
   ui.pins.hidden = !pinned.length;
   reconcile(ui.pins, pinned.map(chat => ({
@@ -897,8 +910,11 @@ addEventListener('keydown', event => {
   if (event.key === 'Escape') { if (document.querySelector('.menu-layer')) closeMenu(); else closeCustomize(); }
   if (!(event.ctrlKey || event.metaKey) || !S.info) return;
   if (event.key === ',') { event.preventDefault(); customize('everyone'); }
-  if (event.key === 'n') { event.preventDefault(); compose(); }
-  if (event.key === 'f') { event.preventDefault(); ui.search.select(); }
+  // event.code, so the keys work the same on any keyboard layout and with Caps Lock on
+  if (event.code === 'KeyN' || event.code === 'KeyT') { event.preventDefault(); compose(); }
+  if (event.code === 'KeyF' || event.code === 'KeyL') { event.preventDefault(); ui.search.select(); }
+  if (event.code === 'BracketLeft') { event.preventDefault(); stepChat(-1); }
+  if (event.code === 'BracketRight') { event.preventDefault(); stepChat(1); }
 });
 addEventListener('focus', () => { refreshInfo(); if (S.active) markSeen(S.active); });
 setInterval(refreshInfo, 30_000);

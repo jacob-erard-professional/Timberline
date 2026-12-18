@@ -4,8 +4,8 @@ A snowy-night iMessage client for your own BlueBubbles server. Runs on Kubuntu (
 
 ## Install
 
-- **Kubuntu:** `sudo apt install ./timberline_0.5.0_amd64.deb`
-- **Windows:** run `Timberline Setup 0.5.0.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
+- **Kubuntu:** `sudo apt install ./timberline_0.5.1_amd64.deb`
+- **Windows:** run `Timberline Setup 0.5.1.exe`. It isn't code-signed, so SmartScreen will warn: More info, then Run anyway.
 
 Then enter the server address and password shown in BlueBubbles Server on your Mac. Closing the window keeps the app
 in the tray so notifications still arrive. Quit from the tray icon.
@@ -14,6 +14,15 @@ Replies, tapbacks, edits, undo send, typing, read receipts, and new group chats 
 Everything else works without it.
 
 BlueBubbles sends its password with every request. Over anything but your home network, use Tailscale or an https address.
+
+## Keyboard shortcuts
+
+| Keys | Does |
+|---|---|
+| Ctrl+L or Ctrl+F | Search conversations |
+| Ctrl+T or Ctrl+N | New message |
+| Ctrl+[ / Ctrl+] | Open the conversation above / below |
+| Ctrl+, | Settings |
 
 ## Looks
 

@@ -54,6 +54,20 @@ try {
   await shot('2-conversation');
   assert.equal(await page.locator('.badges').count(), 2, 'reactions');
 
+  const selected = page.locator('.sidebar .selected');
+  const first = await selected.innerText();
+  await page.keyboard.press('Control+BracketRight');
+  await page.waitForFunction(text => document.querySelector('.sidebar .selected')?.innerText !== text, first);
+  await page.keyboard.press('Control+BracketLeft');
+  await bubble('see you friday').waitFor();
+  assert.equal(await selected.innerText(), first, 'Ctrl+[ goes back up');
+  await page.keyboard.press('Control+l');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Search conversations', 'Ctrl+L');
+  await page.keyboard.press('Control+t');
+  await page.locator('header.compose-to').waitFor();
+  await page.keyboard.press('Control+BracketRight');
+  await bubble('see you friday').waitFor();
+
   const input = page.getByLabel('Message', { exact: true });
   await input.fill('grabbing gas then heading up');
   await input.press('Enter');
